@@ -1,0 +1,1339 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Drift Bottle · 匿名漂流瓶（Supabase 版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --panel: #132033;
+      --panel-2: #192b44;
+      --text: #e6eef8;
+      --muted: #93a7c2;
+      --accent: #7cc6fe;
+      --danger: #f48fb1;
+      --ok: #80cbc4;
+      --border: rgba(255,255,255,0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at top, #172a46 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 19, 32, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input, textarea {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #1e4b73; border-color: var(--accent); }
+    button.danger { border-color: rgba(244,143,177,0.6); color: var(--danger); }
+    .badge {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    main { max-width: 1040px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    textarea { width: 100%; min-height: 96px; resize: vertical; }
+    .photos-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .polaroid {
+      background: #f4f1ea;
+      color: #1f242d;
+      padding: 6px 6px 20px;
+      border-radius: 4px;
+      width: 112px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+    }
+    .polaroid img { width: 100%; height: 84px; object-fit: cover; display: block; }
+    .bottle-list { display: grid; gap: 10px; }
+    .bottle-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(640px, 100%); max-height: 88vh; overflow: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .reply-box { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; display: grid; gap: 8px; }
+    .toast {
+      position: fixed; right: 18px; bottom: 18px;
+      background: #1b3652; border: 1px solid var(--accent);
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; display: none; z-index: 80;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <strong id="t_title">Drift Bottle</strong>
+      <span class="badge" id="modeBadge">Demo Mode</span>
+      <span class="badge" id="uidBadge">UID: -</span>
+    </div>
+    <div class="row">
+      <select id="langSelect" aria-label="Language">
+        <option value="zh-Hant">繁中</option>
+        <option value="en">EN</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
+      </select>
+      <button id="previewUiBtn" type="button">UI 預覽：一般</button>
+      <button id="configBtn" type="button">Supabase 設定</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid-2">
+      <div class="card">
+        <h3 id="t_compose">投入漂流信紙</h3>
+        <div class="row" style="margin-bottom: 8px;">
+          <input id="displayNameInput" placeholder="顯示名稱（Owner 名稱）" style="flex:1;" />
+          <button id="saveNameBtn" type="button">更新名稱</button>
+        </div>
+        <input id="sigInput" placeholder="信紙署名（可留空）" style="width:100%; margin-bottom: 8px;" />
+        <textarea id="bodyInput" maxlength="300" placeholder="寫下信紙內容（上限 300 字）..."></textarea>
+        <div class="row" style="justify-content: space-between; margin-top: 6px;">
+          <span class="muted" id="charCount">0 / 300</span>
+          <input id="photoInput" type="file" accept="image/*" multiple />
+        </div>
+        <div class="photos-preview" id="photoPreview"></div>
+        <div class="row" style="margin-top: 12px;">
+          <button class="primary" id="tossBtn" type="button">投出信紙</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <h3 id="t_sea">海面漂流池</h3>
+          <button id="refreshBtn" type="button">重新整理</button>
+        </div>
+        <p class="muted" id="t_hint">已收回的信紙不會出現在海面；若為你投出，可在下方「我的信紙」查看已讀紀錄與收回。</p>
+        <div class="bottle-list" id="seaList"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 id="t_mine">我的信紙（含投放者限定已讀紀錄與收回）</h3>
+      <div class="bottle-list" id="mineList"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="readModal">
+    <div class="modal" id="readModalBody"></div>
+  </div>
+
+  <div class="modal-backdrop" id="configModal">
+    <div class="modal">
+      <h3>Supabase 連線設定</h3>
+      <p class="muted">留空則維持本機 Demo 模式；填入後會使用匿名登入（<code>auth.uid()</code>）與 Edge Function <code>translate-bottle</code>。</p>
+      <div style="display:grid; gap:8px; margin: 10px 0;">
+        <input id="sbUrlInput" placeholder="https://cqjsjzpofgztkaxxuhsy.supabase.co" />
+        <input id="sbAnonInput" placeholder="Supabase anon public key" />
+      </div>
+      <div class="row">
+        <button class="primary" id="saveSbBtn" type="button">儲存並連線</button>
+        <button id="clearSbBtn" type="button">切回 Demo</button>
+        <button id="closeCfgBtn" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const I18N = {
+      "zh-Hant": { title: "Drift Bottle · 匿名漂流瓶", compose: "投入漂流信紙", sea: "海面漂流池", mine: "我的信紙（含投放者限定已讀紀錄與收回）" },
+      en: { title: "Drift Bottle", compose: "Toss a Note", sea: "Drifting Sea", mine: "My Notes (Owner-Only Receipts & Recall)" },
+      ja: { title: "Drift Bottle", compose: "ボトルを流す", sea: "漂流中の手紙", mine: "自分の手紙（既読ログ・回収）" },
+      ko: { title: "Drift Bottle", compose: "유리병 띄우기", sea: "표류 중인 편지", mine: "내 편지 (읽음 기록·회수)" }
+    };
+
+    const state = {
+      lang: localStorage.getItem("db_lang") || "zh-Hant",
+      previewOwnerUi: true,
+      sbUrl: localStorage.getItem("db_sb_url") || "",
+      sbAnon: localStorage.getItem("db_sb_anon") || "",
+      sb: null,
+      uid: localStorage.getItem("db_demo_uid") || ("demo-" + crypto.randomUUID().slice(0, 8)),
+      displayName: localStorage.getItem("db_display_name") || "Owner",
+      draftPhotos: [],
+      bottles: [],
+      repliesByBottle: {},
+      receiptsByBottle: {},
+      inspectionsByBottle: {},
+      translations: {}
+    };
+    localStorage.setItem("db_demo_uid", state.uid);
+
+    const toast = (msg) => {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    };
+
+    function applyI18n() {
+      const t = I18N[state.lang] || I18N["zh-Hant"];
+      document.getElementById("t_title").textContent = t.title;
+      document.getElementById("t_compose").textContent = t.compose;
+      document.getElementById("t_sea").textContent = t.sea;
+      document.getElementById("t_mine").textContent = t.mine;
+      document.getElementById("langSelect").value = state.lang;
+      document.getElementById("displayNameInput").value = state.displayName;
+      document.getElementById("uidBadge").textContent = `UID: ${state.uid.slice(0, 12)} · ${state.displayName}`;
+      document.getElementById("previewUiBtn").textContent = state.previewOwnerUi ? "UI 預覽：本人視角" : "UI 預覽：精簡視角";
+    }
+
+    async function initSupabase() {
+      if (!state.sbUrl || !state.sbAnon || !window.supabase) {
+        state.sb = null;
+        document.getElementById("modeBadge").textContent = "Demo Mode";
+        seedDemoIfEmpty();
+        return;
+      }
+      state.sb = window.supabase.createClient(state.sbUrl, state.sbAnon);
+      const { data: sess } = await state.sb.auth.getSession();
+      let user = sess?.session?.user;
+      if (!user) {
+        const { data, error } = await state.sb.auth.signInAnonymously();
+        if (error) {
+          toast("匿名登入失敗，改用 Demo 模式");
+          state.sb = null;
+          document.getElementById("modeBadge").textContent = "Demo Mode";
+          return;
+        }
+        user = data.user;
+      }
+      state.uid = user.id;
+      document.getElementById("modeBadge").textContent = "Supabase Auth";
+      await state.sb.from("profiles").upsert({
+        id: state.uid,
+        display_name: state.displayName,
+        preferred_lang: state.lang
+      });
+    }
+
+    function seedDemoIfEmpty() {
+      const saved = JSON.parse(localStorage.getItem("db_demo_bottles") || "null");
+      if (saved) {
+        state.bottles = saved.bottles || [];
+        state.repliesByBottle = saved.repliesByBottle || {};
+        state.receiptsByBottle = saved.receiptsByBottle || {};
+        state.inspectionsByBottle = saved.inspectionsByBottle || {};
+        return;
+      }
+      state.bottles = [
+        {
+          id: "b-1",
+          author_uid: "other-user-1",
+          author_signature: "한",
+          body: "深夜海邊的風很冷，但亮著燈的窗看起來還算溫柔。",
+          tossed_at: new Date(Date.now() - 3600e3).toISOString(),
+          status: "active",
+          photos: []
+        },
+        {
+          id: "b-2",
+          author_uid: state.uid,
+          author_signature: state.displayName,
+          body: "測試用：這封是我投出的信紙，可以按收回（軟刪除）。",
+          tossed_at: new Date(Date.now() - 7200e3).toISOString(),
+          status: "active",
+          photos: []
+        }
+      ];
+      persistDemo();
+    }
+
+    function persistDemo() {
+      if (state.sb) return;
+      localStorage.setItem("db_demo_bottles", JSON.stringify({
+        bottles: state.bottles,
+        repliesByBottle: state.repliesByBottle,
+        receiptsByBottle: state.receiptsByBottle,
+        inspectionsByBottle: state.inspectionsByBottle
+      }));
+    }
+
+    async function loadData() {
+      if (!state.sb) {
+        renderAll();
+        return;
+      }
+      const { data: bottles, error } = await state.sb
+        .from("bottles")
+        .select("id, author_uid, author_signature, body, tossed_at, status, deleted_at, bottle_photos(storage_path, sort_order)")
+        .order("tossed_at", { ascending: false });
+      if (error) {
+        toast("讀取信紙失敗");
+        return;
+      }
+      state.bottles = (bottles || []).map((b) => ({
+        ...b,
+        photos: (b.bottle_photos || [])
+          .sort((a, c) => a.sort_order - c.sort_order)
+          .map((p) => p.storage_path)
+      }));
+
+      const { data: receipts } = await state.sb.from("bottle_read_receipts").select("*");
+      state.receiptsByBottle = {};
+      for (const r of receipts || []) {
+        (state.receiptsByBottle[r.bottle_id] ||= []).push(r);
+      }
+
+      const { data: replies } = await state.sb.from("bottle_replies").select("*").order("created_at");
+      state.repliesByBottle = {};
+      for (const rp of replies || []) {
+        (state.repliesByBottle[rp.bottle_id] ||= []).push(rp);
+      }
+
+      const { data: inspections } = await state.sb.from("bottle_owner_inspections").select("*");
+      state.inspectionsByBottle = {};
+      for (const ins of inspections || []) {
+        (state.inspectionsByBottle[ins.bottle_id] ||= []).push(ins);
+      }
+      renderAll();
+    }
+
+    async function compressPhoto(file) {
+      const bitmap = await createImageBitmap(file);
+      const maxSide = 1280;
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+      return { blob, dataUrl: canvas.toDataURL("image/jpeg", 0.82) };
+    }
+
+    document.getElementById("photoInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (state.draftPhotos.length + files.length > 4) {
+        toast("每則信紙最多 4 張照片");
+        e.target.value = "";
+        return;
+      }
+      for (const f of files) {
+        const compressed = await compressPhoto(f);
+        state.draftPhotos.push(compressed);
+      }
+      renderDraftPhotos();
+      e.target.value = "";
+    });
+
+    function renderDraftPhotos() {
+      const wrap = document.getElementById("photoPreview");
+      wrap.innerHTML = state.draftPhotos.map((p) => `
+        <div class="polaroid"><img src="${p.dataUrl}" alt="preview" /></div>
+      `).join("");
+    }
+
+    document.getElementById("bodyInput").addEventListener("input", (e) => {
+      document.getElementById("charCount").textContent = `${e.target.value.length} / 300`;
+    });
+
+    document.getElementById("tossBtn").addEventListener("click", async () => {
+      const body = document.getElementById("bodyInput").value.trim();
+      const sig = document.getElementById("sigInput").value.trim();
+      if (!body) return toast("請先輸入信紙內容");
+
+      if (!state.sb) {
+        state.bottles.unshift({
+          id: "b-" + crypto.randomUUID().slice(0, 8),
+          author_uid: state.uid,
+          author_signature: sig || state.displayName,
+          body,
+          tossed_at: new Date().toISOString(),
+          status: "active",
+          photos: state.draftPhotos.map((p) => p.dataUrl)
+        });
+        persistDemo();
+      } else {
+        const { data: created, error } = await state.sb
+          .from("bottles")
+          .insert({ author_uid: state.uid, author_signature: sig, body })
+          .select()
+          .single();
+        if (error) return toast("投出失敗");
+
+        for (let i = 0; i < state.draftPhotos.length; i++) {
+          const path = `${state.uid}/${created.id}/${i}.jpg`;
+          const up = await state.sb.storage.from("bottle-photos").upload(path, state.draftPhotos[i].blob, {
+            contentType: "image/jpeg"
+          });
+          if (!up.error) {
+            await state.sb.from("bottle_photos").insert({
+              bottle_id: created.id,
+              storage_path: path,
+              sort_order: i
+            });
+          }
+        }
+      }
+
+      document.getElementById("bodyInput").value = "";
+      document.getElementById("sigInput").value = "";
+      document.getElementById("charCount").textContent = "0 / 300";
+      state.draftPhotos = [];
+      renderDraftPhotos();
+      toast("信紙已投入海面");
+      await loadData();
+    });
+
+    async function softDeleteBottle(bottleId) {
+      if (!state.sb) {
+        const b = state.bottles.find((x) => x.id === bottleId && x.author_uid === state.uid);
+        if (!b) return toast("只有投放者可以收回");
+        b.status = "recalled";
+        b.deleted_at = new Date().toISOString();
+        b.body = "[已由投放者收回]";
+        b.photos = [];
+        persistDemo();
+      } else {
+        const { error } = await state.sb.rpc("soft_delete_bottle", { target_bottle_id: bottleId });
+        if (error) return toast("收回失敗（僅限投放者）");
+      }
+      document.getElementById("readModal").classList.remove("open");
+      toast("信紙已軟刪除收回");
+      await loadData();
+    }
+
+    async function openBottle(bottleId) {
+      const b = state.bottles.find((x) => x.id === bottleId);
+      if (!b) return;
+      const isAuthor = b.author_uid === state.uid;
+
+      if (!isAuthor && b.status === "active") {
+        if (!state.sb) {
+          const list = state.receiptsByBottle[b.id] ||= [];
+          if (!list.some((r) => r.reader_uid === state.uid)) {
+            list.push({ bottle_id: b.id, reader_uid: state.uid, read_at: new Date().toISOString() });
+            persistDemo();
+          }
+          const insList = state.inspectionsByBottle[b.id] ||= [];
+          if (!insList.some((r) => r.inspector_uid === state.uid)) {
+            insList.push({
+              bottle_id: b.id,
+              inspector_uid: state.uid,
+              inspector_name_snapshot: state.displayName,
+              viewed_at: new Date().toISOString()
+            });
+            persistDemo();
+          }
+        } else {
+          await state.sb.from("bottle_read_receipts").upsert({
+            bottle_id: b.id,
+            reader_uid: state.uid,
+            read_at: new Date().toISOString()
+          });
+          await state.sb.from("bottle_owner_inspections").upsert({
+            bottle_id: b.id,
+            inspector_uid: state.uid,
+            inspector_name_snapshot: state.displayName,
+            viewed_at: new Date().toISOString()
+          });
+        }
+      }
+
+      const photoUrls = [];
+      for (const p of b.photos || []) {
+        if (p.startsWith("data:")) {
+          photoUrls.push(p);
+        } else if (state.sb) {
+          const { data } = await state.sb.storage.from("bottle-photos").createSignedUrl(p, 300);
+          if (data?.signedUrl) photoUrls.push(data.signedUrl);
+        }
+      }
+
+      const replies = state.repliesByBottle[b.id] || [];
+      const alreadyReplied = replies.some((r) => r.author_uid === state.uid);
+      const receipts = isAuthor ? (state.receiptsByBottle[b.id] || []) : [];
+      const inspections = state.inspectionsByBottle[b.id] || [];
+      const trKey = `${b.id}:${state.lang}`;
+      const translated = state.translations[trKey];
+
+      const modalBody = document.getElementById("readModalBody");
+      modalBody.innerHTML = `
+        <div class="row" style="justify-content: space-between;">
+          <strong>${escapeHtml(b.author_signature || "匿名")}</strong>
+          <button type="button" id="closeReadBtn">關閉</button>
+        </div>
+        <p class="muted">${new Date(b.tossed_at).toLocaleString()} · 狀態：${b.status}</p>
+        <p style="white-space: pre-wrap;">${escapeHtml(b.body)}</p>
+        ${translated ? `<div class="card" style="padding:10px; margin:8px 0;"><strong>譯文：</strong>${escapeHtml(translated)}</div>` : ""}
+        <div class="photos-preview">
+          ${photoUrls.map((u) => `<div class="polaroid"><img src="${u}" alt="photo" /></div>`).join("")}
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <button type="button" id="translateBtn">手動 AI 翻譯（${state.lang}）</button>
+          ${isAuthor && b.status === "active" && state.previewOwnerUi
+            ? `<button type="button" class="danger" id="recallBtn">收回此信紙（軟刪除）</button>` : ""}
+        </div>
+        ${isAuthor ? `<p class="muted" style="margin-top:8px;">已讀紀錄（僅投放者可見）：${receipts.length ? receipts.map((r) => `${r.reader_uid.slice(0,8)} @ ${new Date(r.read_at).toLocaleTimeString()}`).join("、") : "尚無"}</p>` : ""}
+        <p class="muted">檢視身分紀錄：${inspections.length ? inspections.map((i) => `${escapeHtml(i.inspector_name_snapshot)} (${i.inspector_uid.slice(0,8)})`).join("、") : "無"}</p>
+        <div class="reply-box">
+          <strong>回覆串（每人限回一次）</strong>
+          ${replies.map((r) => `<div class="muted"><strong>${escapeHtml(r.author_name_snapshot)}</strong>：${escapeHtml(r.body)}</div>`).join("") || `<div class="muted">尚無回覆</div>`}
+          ${alreadyReplied || b.status !== "active" ? "" : `
+            <input id="replyInput" maxlength="300" placeholder="寫下回覆（上限 300 字）..." />
+            <button type="button" class="primary" id="sendReplyBtn">送出回覆</button>
+          `}
+        </div>
+      `;
+
+      document.getElementById("readModal").classList.add("open");
+      document.getElementById("closeReadBtn").onclick = () => document.getElementById("readModal").classList.remove("open");
+      document.getElementById("recallBtn")?.addEventListener("click", () => softDeleteBottle(b.id));
+
+      document.getElementById("translateBtn").onclick = async () => {
+        if (!state.sb) {
+          state.translations[trKey] = `[Demo ${state.lang}] ${b.body}`;
+          openBottle(b.id);
+          return;
+        }
+        const { data, error } = await state.sb.functions.invoke("translate-bottle", {
+          body: { text: b.body, targetLang: state.lang }
+        });
+        if (error || !data?.translatedText) return toast("翻譯失敗");
+        state.translations[trKey] = data.translatedText;
+        openBottle(b.id);
+      };
+
+      document.getElementById("sendReplyBtn")?.addEventListener("click", async () => {
+        const text = document.getElementById("replyInput").value.trim();
+        if (!text) return;
+        if (!state.sb) {
+          (state.repliesByBottle[b.id] ||= []).push({
+            bottle_id: b.id,
+            author_uid: state.uid,
+            author_name_snapshot: state.displayName,
+            body: text,
+            created_at: new Date().toISOString()
+          });
+          persistDemo();
+        } else {
+          const { error } = await state.sb.from("bottle_replies").insert({
+            bottle_id: b.id,
+            author_uid: state.uid,
+            author_name_snapshot: state.displayName,
+            body: text
+          });
+          if (error) return toast("每位使用者限回覆一次");
+          await loadData();
+        }
+        toast("已送出回覆");
+        openBottle(b.id);
+      });
+    }
+
+    function renderAll() {
+      const sea = state.bottles.filter((b) => b.status === "active");
+      const mine = state.bottles.filter((b) => b.author_uid === state.uid);
+
+      document.getElementById("seaList").innerHTML = sea.map((b) => `
+        <div class="bottle-item">
+          <div>
+            <div><strong>${escapeHtml(b.author_signature || "匿名")}</strong> · <span class="muted">${new Date(b.tossed_at).toLocaleString()}</span></div>
+            <div class="muted">${escapeHtml(b.body.slice(0, 70))}${b.body.length > 70 ? "…" : ""}</div>
+          </div>
+          <button type="button" onclick="openBottle('${b.id}')">撈起</button>
+        </div>
+      `).join("") || `<div class="muted">目前沒有漂流中的信紙</div>`;
+
+      document.getElementById("mineList").innerHTML = mine.map((b) => {
+        const rCount = (state.receiptsByBottle[b.id] || []).length;
+        return `
+          <div class="bottle-item">
+            <div>
+              <div><strong>${escapeHtml(b.body.slice(0, 60))}</strong> <span class="badge">${b.status}</span></div>
+              <div class="muted">已讀人數：${rCount} · 照片：${(b.photos || []).length}/4</div>
+            </div>
+            <div class="row">
+              <button type="button" onclick="openBottle('${b.id}')">查看</button>
+              ${b.status === "active" && state.previewOwnerUi ? `<button type="button" class="danger" onclick="softDeleteBottle('${b.id}')">收回</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="muted">你尚未投出信紙</div>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    document.getElementById("langSelect").onchange = async (e) => {
+      state.lang = e.target.value;
+      localStorage.setItem("db_lang", state.lang);
+      applyI18n();
+      if (state.sb) {
+        await state.sb.from("profiles").update({ preferred_lang: state.lang }).eq("id", state.uid);
+      }
+    };
+
+    document.getElementById("saveNameBtn").onclick = async () => {
+      const next = document.getElementById("displayNameInput").value.trim() || "Owner";
+      state.displayName = next;
+      localStorage.setItem("db_display_name", next);
+      applyI18n();
+      if (state.sb) {
+        await state.sb.from("profiles").update({ display_name: next, updated_at: new Date().toISOString() }).eq("id", state.uid);
+      }
+      toast("顯示名稱已更新");
+    };
+
+    document.getElementById("previewUiBtn").onclick = () => {
+      state.previewOwnerUi = !state.previewOwnerUi;
+      applyI18n();
+      renderAll();
+    };
+
+    document.getElementById("refreshBtn").onclick = loadData;
+    document.getElementById("configBtn").onclick = () => {
+      document.getElementById("sbUrlInput").value = state.sbUrl;
+      document.getElementById("sbAnonInput").value = state.sbAnon;
+      document.getElementById("configModal").classList.add("open");
+    };
+    document.getElementById("closeCfgBtn").onclick = () => document.getElementById("configModal").classList.remove("open");
+    document.getElementById("saveSbBtn").onclick = async () => {
+      state.sbUrl = document.getElementById("sbUrlInput").value.trim();
+      state.sbAnon = document.getElementById("sbAnonInput").value.trim();
+      localStorage.setItem("db_sb_url", state.sbUrl);
+      localStorage.setItem("db_sb_anon", state.sbAnon);
+      document.getElementById("configModal").classList.remove("open");
+      await initSupabase();
+      await loadData();
+    };
+    document.getElementById("clearSbBtn").onclick = async () => {
+      state.sbUrl = ""; state.sbAnon = "";
+      localStorage.removeItem("db_sb_url"); localStorage.removeItem("db_sb_anon");
+      document.getElementById("configModal").classList.remove("open");
+      await initSupabase();
+      await loadData();
+    };
+
+    (async () => {
+      applyI18n();
+      await initSupabase();
+      await loadData();
+    })();
+  </script>
+</body>
+</html><!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Drift Bottle · 匿名漂流瓶（Supabase 版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --panel: #132033;
+      --panel-2: #192b44;
+      --text: #e6eef8;
+      --muted: #93a7c2;
+      --accent: #7cc6fe;
+      --danger: #f48fb1;
+      --ok: #80cbc4;
+      --border: rgba(255,255,255,0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at top, #172a46 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 19, 32, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input, textarea {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #1e4b73; border-color: var(--accent); }
+    button.danger { border-color: rgba(244,143,177,0.6); color: var(--danger); }
+    .badge {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    main { max-width: 1040px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    textarea { width: 100%; min-height: 96px; resize: vertical; }
+    .photos-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .polaroid {
+      background: #f4f1ea;
+      color: #1f242d;
+      padding: 6px 6px 20px;
+      border-radius: 4px;
+      width: 112px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+    }
+    .polaroid img { width: 100%; height: 84px; object-fit: cover; display: block; }
+    .bottle-list { display: grid; gap: 10px; }
+    .bottle-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(640px, 100%); max-height: 88vh; overflow: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .reply-box { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; display: grid; gap: 8px; }
+    .toast {
+      position: fixed; right: 18px; bottom: 18px;
+      background: #1b3652; border: 1px solid var(--accent);
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; display: none; z-index: 80;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <strong id="t_title">Drift Bottle</strong>
+      <span class="badge" id="modeBadge">Demo Mode</span>
+      <span class="badge" id="uidBadge">UID: -</span>
+    </div>
+    <div class="row">
+      <select id="langSelect" aria-label="Language">
+        <option value="zh-Hant">繁中</option>
+        <option value="en">EN</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
+      </select>
+      <button id="previewUiBtn" type="button">UI 預覽：一般</button>
+      <button id="configBtn" type="button">Supabase 設定</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid-2">
+      <div class="card">
+        <h3 id="t_compose">投入漂流信紙</h3>
+        <div class="row" style="margin-bottom: 8px;">
+          <input id="displayNameInput" placeholder="顯示名稱（Owner 名稱）" style="flex:1;" />
+          <button id="saveNameBtn" type="button">更新名稱</button>
+        </div>
+        <input id="sigInput" placeholder="信紙署名（可留空）" style="width:100%; margin-bottom: 8px;" />
+        <textarea id="bodyInput" maxlength="300" placeholder="寫下信紙內容（上限 300 字）..."></textarea>
+        <div class="row" style="justify-content: space-between; margin-top: 6px;">
+          <span class="muted" id="charCount">0 / 300</span>
+          <input id="photoInput" type="file" accept="image/*" multiple />
+        </div>
+        <div class="photos-preview" id="photoPreview"></div>
+        <div class="row" style="margin-top: 12px;">
+          <button class="primary" id="tossBtn" type="button">投出信紙</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <h3 id="t_sea">海面漂流池</h3>
+          <button id="refreshBtn" type="button">重新整理</button>
+        </div>
+        <p class="muted" id="t_hint">已收回的信紙不會出現在海面；若為你投出，可在下方「我的信紙」查看已讀紀錄與收回。</p>
+        <div class="bottle-list" id="seaList"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 id="t_mine">我的信紙（含投放者限定已讀紀錄與收回）</h3>
+      <div class="bottle-list" id="mineList"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="readModal">
+    <div class="modal" id="readModalBody"></div>
+  </div>
+
+  <div class="modal-backdrop" id="configModal">
+    <div class="modal">
+      <h3>Supabase 連線設定</h3>
+      <p class="muted">留空則維持本機 Demo 模式；填入後會使用匿名登入（<code>auth.uid()</code>）與 Edge Function <code>translate-bottle</code>。</p>
+      <div style="display:grid; gap:8px; margin: 10px 0;">
+        <input id="sbUrlInput" placeholder="https://xxxx.supabase.co" />
+        <input id="sbAnonInput" placeholder="Supabase anon public key" />
+      </div>
+      <div class="row">
+        <button class="primary" id="saveSbBtn" type="button">儲存並連線</button>
+        <button id="clearSbBtn" type="button">切回 Demo</button>
+        <button id="closeCfgBtn" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const I18N = {
+      "zh-Hant": { title: "Drift Bottle · 匿名漂流瓶", compose: "投入漂流信紙", sea: "海面漂流池", mine: "我的信紙（含投放者限定已讀紀錄與收回）" },
+      en: { title: "Drift Bottle", compose: "Toss a Note", sea: "Drifting Sea", mine: "My Notes (Owner-Only Receipts & Recall)" },
+      ja: { title: "Drift Bottle", compose: "ボトルを流す", sea: "漂流中の手紙", mine: "自分の手紙（既読ログ・回収）" },
+      ko: { title: "Drift Bottle", compose: "유리병 띄우기", sea: "표류 중인 편지", mine: "내 편지 (읽음 기록·회수)" }
+    };
+
+    const state = {
+      lang: localStorage.getItem("db_lang") || "zh-Hant",
+      previewOwnerUi: true,
+      sbUrl: localStorage.getItem("db_sb_url") || "",
+      sbAnon: localStorage.getItem("db_sb_anon") || "",
+      sb: null,
+      uid: localStorage.getItem("db_demo_uid") || ("demo-" + crypto.randomUUID().slice(0, 8)),
+      displayName: localStorage.getItem("db_display_name") || "Owner",
+      draftPhotos: [],
+      bottles: [],
+      repliesByBottle: {},
+      receiptsByBottle: {},
+      inspectionsByBottle: {},
+      translations: {}
+    };
+    localStorage.setItem("db_demo_uid", state.uid);
+
+    const toast = (msg) => {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    };
+
+    function applyI18n() {
+      const t = I18N[state.lang] || I18N["zh-Hant"];
+      document.getElementById("t_title").textContent = t.title;
+      document.getElementById("t_compose").textContent = t.compose;
+      document.getElementById("t_sea").textContent = t.sea;
+      document.getElementById("t_mine").textContent = t.mine;
+      document.getElementById("langSelect").value = state.lang;
+      document.getElementById("displayNameInput").value = state.displayName;
+      document.getElementById("uidBadge").textContent = `UID: ${state.uid.slice(0, 12)} · ${state.displayName}`;
+      document.getElementById("previewUiBtn").textContent = state.previewOwnerUi ? "UI 預覽：本人視角" : "UI 預覽：精簡視角";
+    }
+
+    async function initSupabase() {
+      if (!state.sbUrl || !state.sbAnon || !window.supabase) {
+        state.sb = null;
+        document.getElementById("modeBadge").textContent = "Demo Mode";
+        seedDemoIfEmpty();
+        return;
+      }
+      state.sb = window.supabase.createClient(state.sbUrl, state.sbAnon);
+      const { data: sess } = await state.sb.auth.getSession();
+      let user = sess?.session?.user;
+      if (!user) {
+        const { data, error } = await state.sb.auth.signInAnonymously();
+        if (error) {
+          toast("匿名登入失敗，改用 Demo 模式");
+          state.sb = null;
+          document.getElementById("modeBadge").textContent = "Demo Mode";
+          return;
+        }
+        user = data.user;
+      }
+      state.uid = user.id;
+      document.getElementById("modeBadge").textContent = "Supabase Auth";
+      await state.sb.from("profiles").upsert({
+        id: state.uid,
+        display_name: state.displayName,
+        preferred_lang: state.lang
+      });
+    }
+
+    function seedDemoIfEmpty() {
+      const saved = JSON.parse(localStorage.getItem("db_demo_bottles") || "null");
+      if (saved) {
+        state.bottles = saved.bottles || [];
+        state.repliesByBottle = saved.repliesByBottle || {};
+        state.receiptsByBottle = saved.receiptsByBottle || {};
+        state.inspectionsByBottle = saved.inspectionsByBottle || {};
+        return;
+      }
+      state.bottles = [
+        {
+          id: "b-1",
+          author_uid: "other-user-1",
+          author_signature: "한",
+          body: "深夜海邊的風很冷，但亮著燈的窗看起來還算溫柔。",
+          tossed_at: new Date(Date.now() - 3600e3).toISOString(),
+          status: "active",
+          photos: []
+        },
+        {
+          id: "b-2",
+          author_uid: state.uid,
+          author_signature: state.displayName,
+          body: "測試用：這封是我投出的信紙，可以按收回（軟刪除）。",
+          tossed_at: new Date(Date.now() - 7200e3).toISOString(),
+          status: "active",
+          photos: []
+        }
+      ];
+      persistDemo();
+    }
+
+    function persistDemo() {
+      if (state.sb) return;
+      localStorage.setItem("db_demo_bottles", JSON.stringify({
+        bottles: state.bottles,
+        repliesByBottle: state.repliesByBottle,
+        receiptsByBottle: state.receiptsByBottle,
+        inspectionsByBottle: state.inspectionsByBottle
+      }));
+    }
+
+    async function loadData() {
+      if (!state.sb) {
+        renderAll();
+        return;
+      }
+      const { data: bottles, error } = await state.sb
+        .from("bottles")
+        .select("id, author_uid, author_signature, body, tossed_at, status, deleted_at, bottle_photos(storage_path, sort_order)")
+        .order("tossed_at", { ascending: false });
+      if (error) {
+        toast("讀取信紙失敗");
+        return;
+      }
+      state.bottles = (bottles || []).map((b) => ({
+        ...b,
+        photos: (b.bottle_photos || [])
+          .sort((a, c) => a.sort_order - c.sort_order)
+          .map((p) => p.storage_path)
+      }));
+
+      const { data: receipts } = await state.sb.from("bottle_read_receipts").select("*");
+      state.receiptsByBottle = {};
+      for (const r of receipts || []) {
+        (state.receiptsByBottle[r.bottle_id] ||= []).push(r);
+      }
+
+      const { data: replies } = await state.sb.from("bottle_replies").select("*").order("created_at");
+      state.repliesByBottle = {};
+      for (const rp of replies || []) {
+        (state.repliesByBottle[rp.bottle_id] ||= []).push(rp);
+      }
+
+      const { data: inspections } = await state.sb.from("bottle_owner_inspections").select("*");
+      state.inspectionsByBottle = {};
+      for (const ins of inspections || []) {
+        (state.inspectionsByBottle[ins.bottle_id] ||= []).push(ins);
+      }
+      renderAll();
+    }
+
+    async function compressPhoto(file) {
+      const bitmap = await createImageBitmap(file);
+      const maxSide = 1280;
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+      return { blob, dataUrl: canvas.toDataURL("image/jpeg", 0.82) };
+    }
+
+    document.getElementById("photoInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (state.draftPhotos.length + files.length > 4) {
+        toast("每則信紙最多 4 張照片");
+        e.target.value = "";
+        return;
+      }
+      for (const f of files) {
+        const compressed = await compressPhoto(f);
+        state.draftPhotos.push(compressed);
+      }
+      renderDraftPhotos();
+      e.target.value = "";
+    });
+
+    function renderDraftPhotos() {
+      const wrap = document.getElementById("photoPreview");
+      wrap.innerHTML = state.draftPhotos.map((p) => `
+        <div class="polaroid"><img src="${p.dataUrl}" alt="preview" /></div>
+      `).join("");
+    }
+
+    document.getElementById("bodyInput").addEventListener("input", (e) => {
+      document.getElementById("charCount").textContent = `${e.target.value.length} / 300`;
+    });
+
+    document.getElementById("tossBtn").addEventListener("click", async () => {
+      const body = document.getElementById("bodyInput").value.trim();
+      const sig = document.getElementById("sigInput").value.trim();
+      if (!body) return toast("請先輸入信紙內容");
+
+      if (!state.sb) {
+        state.bottles.unshift({
+          id: "b-" + crypto.randomUUID().slice(0, 8),
+          author_uid: state.uid,
+          author_signature: sig || state.displayName,
+          body,
+          tossed_at: new Date().toISOString(),
+          status: "active",
+          photos: state.draftPhotos.map((p) => p.dataUrl)
+        });
+        persistDemo();
+      } else {
+        const { data: created, error } = await state.sb
+          .from("bottles")
+          .insert({ author_uid: state.uid, author_signature: sig, body })
+          .select()
+          .single();
+        if (error) return toast("投出失敗");
+
+        for (let i = 0; i < state.draftPhotos.length; i++) {
+          const path = `${state.uid}/${created.id}/${i}.jpg`;
+          const up = await state.sb.storage.from("bottle-photos").upload(path, state.draftPhotos[i].blob, {
+            contentType: "image/jpeg"
+          });
+          if (!up.error) {
+            await state.sb.from("bottle_photos").insert({
+              bottle_id: created.id,
+              storage_path: path,
+              sort_order: i
+            });
+          }
+        }
+      }
+
+      document.getElementById("bodyInput").value = "";
+      document.getElementById("sigInput").value = "";
+      document.getElementById("charCount").textContent = "0 / 300";
+      state.draftPhotos = [];
+      renderDraftPhotos();
+      toast("信紙已投入海面");
+      await loadData();
+    });
+
+    async function softDeleteBottle(bottleId) {
+      if (!state.sb) {
+        const b = state.bottles.find((x) => x.id === bottleId && x.author_uid === state.uid);
+        if (!b) return toast("只有投放者可以收回");
+        b.status = "recalled";
+        b.deleted_at = new Date().toISOString();
+        b.body = "[已由投放者收回]";
+        b.photos = [];
+        persistDemo();
+      } else {
+        const { error } = await state.sb.rpc("soft_delete_bottle", { target_bottle_id: bottleId });
+        if (error) return toast("收回失敗（僅限投放者）");
+      }
+      document.getElementById("readModal").classList.remove("open");
+      toast("信紙已軟刪除收回");
+      await loadData();
+    }
+
+    async function openBottle(bottleId) {
+      const b = state.bottles.find((x) => x.id === bottleId);
+      if (!b) return;
+      const isAuthor = b.author_uid === state.uid;
+
+      if (!isAuthor && b.status === "active") {
+        if (!state.sb) {
+          const list = state.receiptsByBottle[b.id] ||= [];
+          if (!list.some((r) => r.reader_uid === state.uid)) {
+            list.push({ bottle_id: b.id, reader_uid: state.uid, read_at: new Date().toISOString() });
+            persistDemo();
+          }
+          const insList = state.inspectionsByBottle[b.id] ||= [];
+          if (!insList.some((r) => r.inspector_uid === state.uid)) {
+            insList.push({
+              bottle_id: b.id,
+              inspector_uid: state.uid,
+              inspector_name_snapshot: state.displayName,
+              viewed_at: new Date().toISOString()
+            });
+            persistDemo();
+          }
+        } else {
+          await state.sb.from("bottle_read_receipts").upsert({
+            bottle_id: b.id,
+            reader_uid: state.uid,
+            read_at: new Date().toISOString()
+          });
+          await state.sb.from("bottle_owner_inspections").upsert({
+            bottle_id: b.id,
+            inspector_uid: state.uid,
+            inspector_name_snapshot: state.displayName,
+            viewed_at: new Date().toISOString()
+          });
+        }
+      }
+
+      const photoUrls = [];
+      for (const p of b.photos || []) {
+        if (p.startsWith("data:")) {
+          photoUrls.push(p);
+        } else if (state.sb) {
+          const { data } = await state.sb.storage.from("bottle-photos").createSignedUrl(p, 300);
+          if (data?.signedUrl) photoUrls.push(data.signedUrl);
+        }
+      }
+
+      const replies = state.repliesByBottle[b.id] || [];
+      const alreadyReplied = replies.some((r) => r.author_uid === state.uid);
+      const receipts = isAuthor ? (state.receiptsByBottle[b.id] || []) : [];
+      const inspections = state.inspectionsByBottle[b.id] || [];
+      const trKey = `${b.id}:${state.lang}`;
+      const translated = state.translations[trKey];
+
+      const modalBody = document.getElementById("readModalBody");
+      modalBody.innerHTML = `
+        <div class="row" style="justify-content: space-between;">
+          <strong>${escapeHtml(b.author_signature || "匿名")}</strong>
+          <button type="button" id="closeReadBtn">關閉</button>
+        </div>
+        <p class="muted">${new Date(b.tossed_at).toLocaleString()} · 狀態：${b.status}</p>
+        <p style="white-space: pre-wrap;">${escapeHtml(b.body)}</p>
+        ${translated ? `<div class="card" style="padding:10px; margin:8px 0;"><strong>譯文：</strong>${escapeHtml(translated)}</div>` : ""}
+        <div class="photos-preview">
+          ${photoUrls.map((u) => `<div class="polaroid"><img src="${u}" alt="photo" /></div>`).join("")}
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <button type="button" id="translateBtn">手動 AI 翻譯（${state.lang}）</button>
+          ${isAuthor && b.status === "active" && state.previewOwnerUi
+            ? `<button type="button" class="danger" id="recallBtn">收回此信紙（軟刪除）</button>` : ""}
+        </div>
+        ${isAuthor ? `<p class="muted" style="margin-top:8px;">已讀紀錄（僅投放者可見）：${receipts.length ? receipts.map((r) => `${r.reader_uid.slice(0,8)} @ ${new Date(r.read_at).toLocaleTimeString()}`).join("、") : "尚無"}</p>` : ""}
+        <p class="muted">檢視身分紀錄：${inspections.length ? inspections.map((i) => `${escapeHtml(i.inspector_name_snapshot)} (${i.inspector_uid.slice(0,8)})`).join("、") : "無"}</p>
+        <div class="reply-box">
+          <strong>回覆串（每人限回一次）</strong>
+          ${replies.map((r) => `<div class="muted"><strong>${escapeHtml(r.author_name_snapshot)}</strong>：${escapeHtml(r.body)}</div>`).join("") || `<div class="muted">尚無回覆</div>`}
+          ${alreadyReplied || b.status !== "active" ? "" : `
+            <input id="replyInput" maxlength="300" placeholder="寫下回覆（上限 300 字）..." />
+            <button type="button" class="primary" id="sendReplyBtn">送出回覆</button>
+          `}
+        </div>
+      `;
+
+      document.getElementById("readModal").classList.add("open");
+      document.getElementById("closeReadBtn").onclick = () => document.getElementById("readModal").classList.remove("open");
+      document.getElementById("recallBtn")?.addEventListener("click", () => softDeleteBottle(b.id));
+
+      document.getElementById("translateBtn").onclick = async () => {
+        if (!state.sb) {
+          state.translations[trKey] = `[Demo ${state.lang}] ${b.body}`;
+          openBottle(b.id);
+          return;
+        }
+        const { data, error } = await state.sb.functions.invoke("translate-bottle", {
+          body: { text: b.body, targetLang: state.lang }
+        });
+        if (error || !data?.translatedText) return toast("翻譯失敗");
+        state.translations[trKey] = data.translatedText;
+        openBottle(b.id);
+      };
+
+      document.getElementById("sendReplyBtn")?.addEventListener("click", async () => {
+        const text = document.getElementById("replyInput").value.trim();
+        if (!text) return;
+        if (!state.sb) {
+          (state.repliesByBottle[b.id] ||= []).push({
+            bottle_id: b.id,
+            author_uid: state.uid,
+            author_name_snapshot: state.displayName,
+            body: text,
+            created_at: new Date().toISOString()
+          });
+          persistDemo();
+        } else {
+          const { error } = await state.sb.from("bottle_replies").insert({
+            bottle_id: b.id,
+            author_uid: state.uid,
+            author_name_snapshot: state.displayName,
+            body: text
+          });
+          if (error) return toast("每位使用者限回覆一次");
+          await loadData();
+        }
+        toast("已送出回覆");
+        openBottle(b.id);
+      });
+    }
+
+    function renderAll() {
+      const sea = state.bottles.filter((b) => b.status === "active");
+      const mine = state.bottles.filter((b) => b.author_uid === state.uid);
+
+      document.getElementById("seaList").innerHTML = sea.map((b) => `
+        <div class="bottle-item">
+          <div>
+            <div><strong>${escapeHtml(b.author_signature || "匿名")}</strong> · <span class="muted">${new Date(b.tossed_at).toLocaleString()}</span></div>
+            <div class="muted">${escapeHtml(b.body.slice(0, 70))}${b.body.length > 70 ? "…" : ""}</div>
+          </div>
+          <button type="button" onclick="openBottle('${b.id}')">撈起</button>
+        </div>
+      `).join("") || `<div class="muted">目前沒有漂流中的信紙</div>`;
+
+      document.getElementById("mineList").innerHTML = mine.map((b) => {
+        const rCount = (state.receiptsByBottle[b.id] || []).length;
+        return `
+          <div class="bottle-item">
+            <div>
+              <div><strong>${escapeHtml(b.body.slice(0, 60))}</strong> <span class="badge">${b.status}</span></div>
+              <div class="muted">已讀人數：${rCount} · 照片：${(b.photos || []).length}/4</div>
+            </div>
+            <div class="row">
+              <button type="button" onclick="openBottle('${b.id}')">查看</button>
+              ${b.status === "active" && state.previewOwnerUi ? `<button type="button" class="danger" onclick="softDeleteBottle('${b.id}')">收回</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="muted">你尚未投出信紙</div>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    document.getElementById("langSelect").onchange = async (e) => {
+      state.lang = e.target.value;
+      localStorage.setItem("db_lang", state.lang);
+      applyI18n();
+      if (state.sb) {
+        await state.sb.from("profiles").update({ preferred_lang: state.lang }).eq("id", state.uid);
+      }
+    };
+
+    document.getElementById("saveNameBtn").onclick = async () => {
+      const next = document.getElementById("displayNameInput").value.trim() || "Owner";
+      state.displayName = next;
+      localStorage.setItem("db_display_name", next);
+      applyI18n();
+      if (state.sb) {
+        await state.sb.from("profiles").update({ display_name: next, updated_at: new Date().toISOString() }).eq("id", state.uid);
+      }
+      toast("顯示名稱已更新");
+    };
+
+    document.getElementById("previewUiBtn").onclick = () => {
+      state.previewOwnerUi = !state.previewOwnerUi;
+      applyI18n();
+      renderAll();
+    };
+
+    document.getElementById("refreshBtn").onclick = loadData;
+    document.getElementById("configBtn").onclick = () => {
+      document.getElementById("sbUrlInput").value = state.sbUrl;
+      document.getElementById("sbAnonInput").value = state.sbAnon;
+      document.getElementById("configModal").classList.add("open");
+    };
+    document.getElementById("closeCfgBtn").onclick = () => document.getElementById("configModal").classList.remove("open");
+    document.getElementById("saveSbBtn").onclick = async () => {
+      state.sbUrl = document.getElementById("sbUrlInput").value.trim();
+      state.sbAnon = document.getElementById("sbAnonInput").value.trim();
+      localStorage.setItem("db_sb_url", state.sbUrl);
+      localStorage.setItem("db_sb_anon", state.sbAnon);
+      document.getElementById("configModal").classList.remove("open");
+      await initSupabase();
+      await loadData();
+    };
+    document.getElementById("clearSbBtn").onclick = async () => {
+      state.sbUrl = ""; state.sbAnon = "";
+      localStorage.removeItem("db_sb_url"); localStorage.removeItem("db_sb_anon");
+      document.getElementById("configModal").classList.remove("open");
+      await initSupabase();
+      await loadData();
+    };
+
+    (async () => {
+      applyI18n();
+      await initSupabase();
+      await loadData();
+    })();
+  </script>
+</body>
+</html>
