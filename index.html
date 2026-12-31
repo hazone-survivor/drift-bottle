@@ -257,47 +257,104 @@
     const DEFAULT_SB_URL = "https://cqjsjzpofgztkaxxuhsy.supabase.co";
     const DEFAULT_SB_ANON = "sb_publishable_4Cj-o1cw-H1jyzXlNWfYyQ_AHZYssn5";
 
-    const I18N = {
-      "zh-Hant": { title: "Drift Bottle · 匿名漂流瓶", compose: "投入漂流信紙", sea: "海面漂流池", mine: "我的信紙（含投放者限定已讀紀錄與永久刪除）" },
-      en: { title: "Drift Bottle", compose: "Toss a Note", sea: "Drifting Sea", mine: "My Notes (Owner-Only Receipts & Delete)" },
-      ja: { title: "Drift Bottle", compose: "ボトルを流す", sea: "漂流中の手紙", mine: "自分の手紙（既読ログ・完全削除）" },
-      ko: { title: "Drift Bottle", compose: "유리병 띄우기", sea: "표류 중인 편지", mine: "내 편지 (읽음 기록·완전 삭제)" }
+const I18N = {
+      "zh-Hant": {
+        title: "Drift Bottle · 匿名漂流瓶",
+        compose: "投入漂流信紙",
+        sea: "海面漂流池",
+        mine: "我的信紙（含投放者限定已讀紀錄與永久刪除）",
+        hint: "點擊信紙可查看內容與照片；若為你投出，可在下方「我的信紙」查看已讀紀錄或永久刪除。",
+        displayNamePh: "顯示名稱（Owner 名稱）",
+        saveName: "更新名稱",
+        sigPh: "信紙署名（可留空）",
+        bodyPh: "寫下信紙內容（上限 300 字）...",
+        toss: "投出信紙",
+        refresh: "重新整理",
+        previewOwner: "UI 預覽：本人視角",
+        previewCompact: "UI 預覽：精簡視角",
+        pickup: "撈起",
+        view: "查看",
+        del: "刪除",
+        photoCountSea: (n) => `照片：${n}/4`,
+        photoCountMine: (n) => `照片：${n}/4`,
+        readCount: (n) => `已讀人數：${n}`,
+        emptySea: "目前沒有漂流中的信紙",
+        emptyMine: "你尚未投出信紙",
+        anon: "匿名"
+      },
+      en: {
+        title: "Drift Bottle",
+        compose: "Toss a Note",
+        sea: "Drifting Sea",
+        mine: "My Notes (Owner-Only Receipts & Delete)",
+        hint: "Click a note to read it and view photos. If you tossed it, check receipts or delete it in My Notes.",
+        displayNamePh: "Display name (Owner)",
+        saveName: "Save Name",
+        sigPh: "Signature (optional)",
+        bodyPh: "Write your note (up to 300 chars)...",
+        toss: "Toss Note",
+        refresh: "Refresh",
+        previewOwner: "UI: Owner View",
+        previewCompact: "UI: Compact View",
+        pickup: "Pick Up",
+        view: "View",
+        del: "Delete",
+        photoCountSea: (n) => `Photos: ${n}/4`,
+        photoCountMine: (n) => `Photos: ${n}/4`,
+        readCount: (n) => `Reads: ${n}`,
+        emptySea: "No notes drifting right now.",
+        emptyMine: "You haven't tossed any notes yet.",
+        anon: "Anonymous"
+      },
+      ja: {
+        title: "Drift Bottle",
+        compose: "ボトルを流す",
+        sea: "漂流中の手紙",
+        mine: "自分の手紙（既読ログ・完全削除）",
+        hint: "手紙を押すと本文と写真を見られます。自分が流した手紙は下の「自分の手紙」から既読確認や削除ができます。",
+        displayNamePh: "表示名（Owner）",
+        saveName: "名前を更新",
+        sigPh: "署名（任意）",
+        bodyPh: "手紙の内容を入力（最大300文字）...",
+        toss: "流す",
+        refresh: "更新",
+        previewOwner: "UI：本人表示",
+        previewCompact: "UI：シンプル表示",
+        pickup: "拾う",
+        view: "見る",
+        del: "削除",
+        photoCountSea: (n) => `写真：${n}/4`,
+        photoCountMine: (n) => `写真：${n}/4`,
+        readCount: (n) => `既読数：${n}`,
+        emptySea: "現在漂流中の手紙はありません。",
+        emptyMine: "まだ手紙を流していません。",
+        anon: "匿名"
+      },
+      ko: {
+        title: "Drift Bottle",
+        compose: "유리병 띄우기",
+        sea: "표류 중인 편지",
+        mine: "내 편지 (읽음 기록·완전 삭제)",
+        hint: "편지를 누르면 내용과 사진을 볼 수 있습니다. 내가 띄운 편지는 아래 '내 편지'에서 읽음 기록 확인이나 삭제가 가능합니다.",
+        displayNamePh: "표시 이름 (Owner)",
+        saveName: "이름 저장",
+        sigPh: "서명 (선택)",
+        bodyPh: "편지 내용을 입력하세요 (최대 300자)...",
+        toss: "띄우기",
+        refresh: "새로고침",
+        previewOwner: "UI: 본인 보기",
+        previewCompact: "UI: 간소 보기",
+        pickup: "줍기",
+        view: "보기",
+        del: "삭제",
+        photoCountSea: (n) => `사진: ${n}/4`,
+        photoCountMine: (n) => `사진: ${n}/4`,
+        readCount: (n) => `읽음: ${n}`,
+        emptySea: "현재 떠다니는 편지가 없습니다.",
+        emptyMine: "아직 띄운 편지가 없습니다.",
+        anon: "익명"
+      }
     };
-
-    const state = {
-      lang: localStorage.getItem("db_lang") || "zh-Hant",
-      previewOwnerUi: true,
-      sbUrl: DEFAULT_SB_URL,
-      sbAnon: DEFAULT_SB_ANON,
-      sb: null,
-      uid: "",
-      displayName: localStorage.getItem("db_display_name") || "Owner",
-      draftPhotos: [],
-      bottles: [],
-      repliesByBottle: {},
-      receiptsByBottle: {},
-      inspectionsByBottle: {},
-      translations: {}
-    };
-
-    const toast = (msg) => {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.remove("show"), 2600);
-    };
-
-    function bindLightbox(selector) {
-      document.querySelectorAll(selector).forEach((img) => {
-        img.style.cursor = "zoom-in";
-        img.onclick = (e) => {
-          e.stopPropagation();
-          document.getElementById("lightboxImg").src = img.src;
-          document.getElementById("photoLightbox").classList.add("open");
-        };
-      });
-    }
 
     function applyI18n() {
       const t = I18N[state.lang] || I18N["zh-Hant"];
@@ -305,12 +362,21 @@
       document.getElementById("t_compose").textContent = t.compose;
       document.getElementById("t_sea").textContent = t.sea;
       document.getElementById("t_mine").textContent = t.mine;
+      document.getElementById("t_hint").textContent = t.hint;
+
+      document.getElementById("displayNameInput").placeholder = t.displayNamePh;
+      document.getElementById("saveNameBtn").textContent = t.saveName;
+      document.getElementById("sigInput").placeholder = t.sigPh;
+      document.getElementById("bodyInput").placeholder = t.bodyPh;
+      document.getElementById("tossBtn").textContent = t.toss;
+      document.getElementById("refreshBtn").textContent = t.refresh;
+
       document.getElementById("langSelect").value = state.lang;
       document.getElementById("displayNameInput").value = state.displayName;
       document.getElementById("uidBadge").textContent = state.uid
         ? `UID: ${state.uid.slice(0, 12)} · ${state.displayName}`
         : `UID: - · ${state.displayName}`;
-      document.getElementById("previewUiBtn").textContent = state.previewOwnerUi ? "UI 預覽：本人視角" : "UI 預覽：精簡視角";
+      document.getElementById("previewUiBtn").textContent = state.previewOwnerUi ? t.previewOwner : t.previewCompact;
     }
 
     function requireSb() {
@@ -627,34 +693,43 @@
     }
 
     function renderAll() {
+      const t = I18N[state.lang] || I18N["zh-Hant"];
       const sea = state.bottles.filter((b) => b.status === "active");
       const mine = state.bottles.filter((b) => b.author_uid === state.uid);
 
-      document.getElementById("seaList").innerHTML = sea.map((b) => `
-        <div class="bottle-item">
-          <div>
-            <div><strong>${escapeHtml(b.author_signature || "匿名")}</strong> · <span class="muted">${new Date(b.tossed_at).toLocaleString()}</span></div>
-            <div class="muted">${escapeHtml(b.body.slice(0, 70))}${b.body.length > 70 ? "…" : ""}</div>
+      document.getElementById("seaList").innerHTML = sea.map((b) => {
+        const pCount = (b.photos || []).length;
+        return `
+          <div class="bottle-item">
+            <div>
+              <div>
+                <strong>${escapeHtml(b.author_signature || t.anon)}</strong> ·
+                <span class="muted">${new Date(b.tossed_at).toLocaleString()}</span> ·
+                <span class="badge">${t.photoCountSea(pCount)}</span>
+              </div>
+              <div class="muted">${escapeHtml(b.body.slice(0, 70))}${b.body.length > 70 ? "…" : ""}</div>
+            </div>
+            <button type="button" onclick="openBottle('${b.id}')">${t.pickup}</button>
           </div>
-          <button type="button" onclick="openBottle('${b.id}')">撈起</button>
-        </div>
-      `).join("") || `<div class="muted">目前沒有漂流中的信紙</div>`;
+        `;
+      }).join("") || `<div class="muted">${t.emptySea}</div>`;
 
       document.getElementById("mineList").innerHTML = mine.map((b) => {
         const rCount = (state.receiptsByBottle[b.id] || []).length;
+        const pCount = (b.photos || []).length;
         return `
           <div class="bottle-item">
             <div>
               <div><strong>${escapeHtml(b.body.slice(0, 60))}</strong> <span class="badge">${b.status}</span></div>
-              <div class="muted">已讀人數：${rCount} · 照片：${(b.photos || []).length}/4</div>
+              <div class="muted">${t.readCount(rCount)} · ${t.photoCountMine(pCount)}</div>
             </div>
             <div class="row">
-              <button type="button" onclick="openBottle('${b.id}')">查看</button>
-              ${b.status === "active" && state.previewOwnerUi ? `<button type="button" class="danger" onclick="deleteBottle('${b.id}')">刪除</button>` : ""}
+              <button type="button" onclick="openBottle('${b.id}')">${t.view}</button>
+              ${b.status === "active" && state.previewOwnerUi ? `<button type="button" class="danger" onclick="deleteBottle('${b.id}')">${t.del}</button>` : ""}
             </div>
           </div>
         `;
-      }).join("") || `<div class="muted">你尚未投出信紙</div>`;
+      }).join("") || `<div class="muted">${t.emptyMine}</div>`;
     }
 
     function escapeHtml(str) {
