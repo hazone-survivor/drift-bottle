@@ -6,10 +6,13 @@
   <title>Drift Bottle · 匿名漂流瓶（Supabase 版）</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-  :root {
+    :root {
       --bg: #070d18;
       --panel: rgba(13, 24, 42, 0.78);
       --panel-2: rgba(20, 36, 60, 0.82);
+      --card-compose-bg: rgba(13, 24, 42, 0.45);
+      --card-sea-bg: rgba(13, 24, 42, 0.45);
+      --card-mine-bg: rgba(13, 24, 42, 0.45);
       --text: #eef3fa;
       --muted: #9eb1ca;
       --accent: #f3d078;
@@ -19,6 +22,7 @@
       --ok: #80cbc4;
       --border: var(--gold-border);
     }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -28,6 +32,20 @@
       min-height: 100vh;
       position: relative;
       overflow-x: hidden;
+    }
+
+    #fireworksCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    header, main {
+      position: relative;
+      z-index: 1;
     }
 
     header {
@@ -86,56 +104,23 @@
       background: rgba(16, 28, 48, 0.65);
     }
 
-   .card {
-  background: rgba(13, 24, 42, 0.45);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--gold-border);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(250, 222, 146, 0.1);
-  border-radius: 14px;
-  padding: 16px;
-}
-
-    .bottle-item {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      align-items: center;
-      padding: 12px;
-      border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid rgba(235, 198, 108, 0.28);
-    }
-
-    .modal {
-      width: min(640px, 100%); max-height: 88vh; overflow: auto;
-      background: var(--panel);
-      border: 1px solid var(--gold-border-strong);
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(250, 222, 146, 0.16);
-      border-radius: 14px;
-      padding: 18px;
-      font-size: 13px;
-    }
-    button { cursor: pointer; }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: #1e4b73; border-color: var(--accent); }
-    button.danger { border-color: rgba(244,143,177,0.6); color: var(--danger); }
-    .badge {
-      font-size: 12px;
-      color: var(--muted);
-      padding: 4px 8px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-    }
     main { max-width: 1040px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
-    .card {
-  background: rgba(13, 24, 42, 0.45); /* 想更透就改 0.25～0.35，想更實就 0.85～0.92 */
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--gold-border);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(250, 222, 146, 0.1);
-  border-radius: 14px;
-  padding: 16px;
-    }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--gold-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(250, 222, 146, 0.1);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    /* 三個區塊各自獨立調透明度 */
+    main .grid-2 > .card:nth-child(1) { background: var(--card-compose-bg); }
+    main .grid-2 > .card:nth-child(2) { background: var(--card-sea-bg); }
+    main > section.card { background: var(--card-mine-bg); }
+
     textarea { width: 100%; min-height: 96px; resize: vertical; }
     .photos-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
     .polaroid {
@@ -153,6 +138,7 @@
       display: block;
       cursor: zoom-in;
     }
+
     .bottle-list { display: grid; gap: 10px; }
     .bottle-item {
       display: flex;
@@ -162,9 +148,10 @@
       padding: 12px;
       border-radius: 10px;
       background: var(--panel-2);
-      border: 1px solid var(--border);
+      border: 1px solid rgba(235, 198, 108, 0.28);
     }
     .muted { color: var(--muted); font-size: 12px; }
+
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.65);
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
@@ -172,8 +159,14 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       width: min(640px, 100%); max-height: 88vh; overflow: auto;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+      background: var(--panel);
+      border: 1px solid var(--gold-border-strong);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(250, 222, 146, 0.16);
+      border-radius: 14px;
+      padding: 18px;
+      font-size: 13px;
     }
+
     #photoLightbox {
       z-index: 70;
       background: rgba(0,0,0,0.85);
@@ -262,7 +255,7 @@
 
   <script>
     const DEFAULT_SB_URL = "https://cqjsjzpofgztkaxxuhsy.supabase.co";
-    const DEFAULT_SB_ANON = "sb_publishable_4Cj-o1cw-H1jyzXlNWfYyQ_AHZYssn5"; 
+    const DEFAULT_SB_ANON = "sb_publishable_4Cj-o1cw-H1jyzXlNWfYyQ_AHZYssn5";
 
     const I18N = {
       "zh-Hant": { title: "Drift Bottle · 匿名漂流瓶", compose: "投入漂流信紙", sea: "海面漂流池", mine: "我的信紙（含投放者限定已讀紀錄與永久刪除）" },
@@ -328,7 +321,7 @@
       return true;
     }
 
-async function initSupabase() {
+    async function initSupabase() {
       state.sb = null;
       state.uid = "";
 
@@ -710,7 +703,8 @@ async function initSupabase() {
       await initSupabase();
       await loadData();
     })();
-    // === 跨年／過年煙火動畫 ===
+
+    // === 夜空煙火動畫 ===
     (() => {
       const canvas = document.getElementById("fireworksCanvas");
       if (!canvas) return;
@@ -756,7 +750,6 @@ async function initSupabase() {
         }
       }
 
-      // 一進場先放兩發
       launchRocket();
       setTimeout(launchRocket, 500);
       setInterval(() => {
@@ -764,7 +757,6 @@ async function initSupabase() {
       }, 1300);
 
       function tick() {
-        // 淡淡拖影效果（清掉上一幀但保留一點殘光）
         ctx.globalCompositeOperation = "destination-out";
         ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
         ctx.fillRect(0, 0, w, h);
@@ -774,7 +766,7 @@ async function initSupabase() {
           const r = rockets[i];
           r.x += r.vx;
           r.y += r.vy;
-          r.vy += 0.08; // 重力
+          r.vy += 0.08;
 
           ctx.fillStyle = r.color;
           ctx.beginPath();
