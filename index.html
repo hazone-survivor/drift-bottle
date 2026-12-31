@@ -299,11 +299,16 @@
       state.uid = user.id;
       document.getElementById("modeBadge").textContent = "Supabase Auth";
       applyI18n();
-      await state.sb.from("profiles").upsert({
-        id: state.uid,
-        display_name: state.displayName,
-        preferred_lang: state.lang
-      });
+      try {
+        await state.sb.from("profiles").upsert(
+          {
+            id: state.uid,
+            display_name: state.displayName,
+            preferred_lang: state.lang
+          },
+          { onConflict: "id" }
+        );
+      } catch (_) {}
     }
 
     async function loadData() {
@@ -457,26 +462,28 @@
       const isAuthor = b.author_uid === state.uid;
 
       if (!isAuthor && b.status === "active") {
-        await state.sb
-          .from("bottle_read_receipts")
-          .upsert(
-            { bottle_id: b.id, reader_uid: state.uid, read_at: new Date().toISOString() },
-            { onConflict: "bottle_id,reader_uid", ignoreDuplicates: true }
-          )
-          .catch(() => {});
+        try {
+          await state.sb
+            .from("bottle_read_receipts")
+            .upsert(
+              { bottle_id: b.id, reader_uid: state.uid, read_at: new Date().toISOString() },
+              { onConflict: "bottle_id,reader_uid", ignoreDuplicates: true }
+            );
+        } catch (_) {}
 
-        await state.sb
-          .from("bottle_owner_inspections")
-          .upsert(
-            {
-              bottle_id: b.id,
-              inspector_uid: state.uid,
-              inspector_name_snapshot: state.displayName,
-              viewed_at: new Date().toISOString()
-            },
-            { onConflict: "bottle_id,inspector_uid", ignoreDuplicates: true }
-          )
-          .catch(() => {});
+        try {
+          await state.sb
+            .from("bottle_owner_inspections")
+            .upsert(
+              {
+                bottle_id: b.id,
+                inspector_uid: state.uid,
+                inspector_name_snapshot: state.displayName,
+                viewed_at: new Date().toISOString()
+              },
+              { onConflict: "bottle_id,inspector_uid", ignoreDuplicates: true }
+            );
+        } catch (_) {}
       }
 
       const photoUrls = [];
@@ -527,12 +534,20 @@
       document.getElementById("deleteBtn")?.addEventListener("click", () => deleteBottle(b.id));
 
       document.getElementById("translateBtn").onclick = async () => {
-        const { data, error } = await state.sb.functions.invoke("translate-bottle", {
-          body: { text: b.body, targetLang: state.lang }
-        });
-        if (error || !data?.translatedText) return toast("翻譯失敗");
-        state.translations[trKey] = data.translatedText;
-        openBottle(b.id);
+        const btn = document.getElementById("translateBtn");
+        btn.disabled = true;
+        try {
+          const { data, error } = await state.sb.functions.invoke("translate-bottle", {
+            body: { text: b.body, targetLang: state.lang }
+          });
+          if (error || !data?.translatedText) return toast("翻譯失敗");
+          state.translations[trKey] = data.translatedText;
+          await openBottle(b.id);
+        } finally {
+          if (document.getElementById("translateBtn")) {
+            document.getElementById("translateBtn").disabled = false;
+          }
+        }
       };
 
       document.getElementById("sendReplyBtn")?.addEventListener("click", async () => {
@@ -547,7 +562,7 @@
         if (error) return toast("每位使用者限回覆一次");
         await loadData();
         toast("已送出回覆");
-        openBottle(b.id);
+        await openBottle(b.id);
       });
     }
 
@@ -596,7 +611,9 @@
       localStorage.setItem("db_lang", state.lang);
       applyI18n();
       if (state.sb && state.uid) {
-        await state.sb.from("profiles").update({ preferred_lang: state.lang }).eq("id", state.uid);
+        try {
+          await state.sb.from("profiles").update({ preferred_lang: state.lang }).eq("id", state.uid);
+        } catch (_) {}
       }
     };
 
@@ -606,7 +623,9 @@
       localStorage.setItem("db_display_name", next);
       applyI18n();
       if (state.sb && state.uid) {
-        await state.sb.from("profiles").update({ display_name: next, updated_at: new Date().toISOString() }).eq("id", state.uid);
+        try {
+          await state.sb.from("profiles").update({ display_name: next, updated_at: new Date().toISOString() }).eq("id", state.uid);
+        } catch (_) {}
       }
       toast("顯示名稱已更新");
     };
