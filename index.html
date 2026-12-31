@@ -439,16 +439,21 @@
       if (!ok) return;
 
       if (Array.isArray(target.photos) && target.photos.length > 0) {
-        await state.sb.storage.from("bottle-photos").remove(target.photos);
+        try {
+          await state.sb.storage.from("bottle-photos").remove(target.photos);
+        } catch (_) {}
       }
 
-      const { error } = await state.sb
+      const { data: deleted, error } = await state.sb
         .from("bottles")
         .delete()
         .eq("id", bottleId)
-        .eq("author_uid", state.uid);
+        .eq("author_uid", state.uid)
+        .select("id");
 
-      if (error) return toast("刪除失敗，請檢查 Supabase DELETE 權限");
+      if (error || !deleted || deleted.length === 0) {
+        return toast("沒有刪除成功（請檢查 Supabase DELETE 政策或登入 UID）");
+      }
 
       document.getElementById("readModal").classList.remove("open");
       toast("信紙已永久刪除");
@@ -544,9 +549,8 @@
           state.translations[trKey] = data.translatedText;
           await openBottle(b.id);
         } finally {
-          if (document.getElementById("translateBtn")) {
-            document.getElementById("translateBtn").disabled = false;
-          }
+          const currentBtn = document.getElementById("translateBtn");
+          if (currentBtn) currentBtn.disabled = false;
         }
       };
 
