@@ -282,18 +282,27 @@
         applyI18n();
         return;
       }
-      state.sb = window.supabase.createClient(state.sbUrl, state.sbAnon);
-      const { data: sess } = await state.sb.auth.getSession();
-      let user = sess?.session?.user;
-      if (!user) {
-        const { data, error } = await state.sb.auth.signInAnonymously();
-        if (error || !data?.user) {
-          toast("Supabase 匿名登入失敗，請檢查 URL/金鑰與 Auth 設定");
-          state.sb = null;
-          document.getElementById("modeBadge").textContent = "Auth Error";
-          applyI18n();
-          return;
-        }
+      const DEFAULT_SB_URL = "https://cqjsjzpofgztkaxxuhsy.supabase.co";
+const DEFAULT_SB_ANON = "sb_publishable_4Cj-o1cw-H1jyzXlNWfYyQ_AHZYssn5";
+
+state.sbUrl = (state.sbUrl || DEFAULT_SB_URL).trim();
+state.sbAnon = (state.sbAnon || DEFAULT_SB_ANON).trim();
+
+state.sb = window.supabase.createClient(state.sbUrl, state.sbAnon);
+const { data: sess } = await state.sb.auth.getSession();
+let user = sess?.session?.user;
+
+if (!user) {
+  const { data, error } = await state.sb.auth.signInAnonymously();
+  if (error || !data?.user) {
+    toast("Supabase 匿名登入失敗，請檢查 URL/金鑰與 Auth 設定");
+    state.sb = null;
+    document.getElementById("modeBadge").textContent = "Auth Error";
+    applyI18n();
+    return;
+  }
+  user = data.user;
+}
         user = data.user;
       }
       state.uid = user.id;
