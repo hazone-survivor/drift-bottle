@@ -456,11 +456,6 @@
     }
 
     async function openBottle(bottleId) {
-      if (!requireSb()) return;
-      const b = state.bottles.find((x) => x.id === bottleId);
-      if (!b) return;
-      const isAuthor = b.author_uid === state.uid;
-
       if (!isAuthor && b.status === "active") {
         try {
           await state.sb
