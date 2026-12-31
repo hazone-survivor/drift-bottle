@@ -6,56 +6,113 @@
   <title>Drift Bottle · 匿名漂流瓶（Supabase 版）</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root {
-      --bg: #0b1320;
-      --panel: #132033;
-      --panel-2: #192b44;
-      --text: #e6eef8;
-      --muted: #93a7c2;
-      --accent: #7cc6fe;
+  :root {
+      --bg: #070d18;
+      --panel: rgba(13, 24, 42, 0.78);
+      --panel-2: rgba(20, 36, 60, 0.82);
+      --text: #eef3fa;
+      --muted: #9eb1ca;
+      --accent: #f3d078;
+      --gold-border: rgba(235, 198, 108, 0.42);
+      --gold-border-strong: rgba(250, 222, 146, 0.85);
       --danger: #f48fb1;
       --ok: #80cbc4;
-      --border: rgba(255,255,255,0.12);
+      --border: var(--gold-border);
     }
-    * { box-sizing: border-box; }
-   body {
+
+    body {
       margin: 0;
       font-family: ui-sans-serif, system-ui, -apple-system, "Noto Sans TC", sans-serif;
-      background: radial-gradient(circle at top, #3b1320 0%, #1d0914 45%, #0c050a 100%);
+      background: radial-gradient(circle at 50% -10%, #172b4d 0%, #0b1526 48%, var(--bg) 100%);
       color: var(--text);
       min-height: 100vh;
       position: relative;
       overflow-x: hidden;
     }
 
-    /* 煙火層：固定在最底層且不擋點擊 */
-    #fireworksCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      pointer-events: none;
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--gold-border);
+      box-shadow: 0 1px 0 rgba(250, 222, 146, 0.14);
+      background: rgba(8, 15, 28, 0.82);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
     }
 
-    /* 讓原本的 header 與 main 浮在煙火上面 */
-   header {
-      /* 原本的其他屬性保留，只改 background 和 border-bottom */
-      background: rgba(24, 8, 16, 0.72);
-      border-bottom: 1px solid rgba(255, 214, 130, 0.22);
-    }
-    .card {
-      background: rgba(34, 14, 24, 0.72);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 214, 130, 0.2);
-    }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button, select, input, textarea {
       background: var(--panel-2);
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--gold-border);
       border-radius: 8px;
       padding: 7px 11px;
+      font-size: 13px;
+    }
+
+    button {
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(250, 222, 146, 0.12);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    button:hover {
+      border-color: var(--gold-border-strong);
+      box-shadow: 0 0 12px rgba(235, 198, 108, 0.22), inset 0 0 0 1px rgba(250, 222, 146, 0.28);
+    }
+
+    button.primary {
+      background: linear-gradient(180deg, #27446b 0%, #172a45 100%);
+      border-color: var(--gold-border-strong);
+      color: #fff4d2;
+    }
+
+    button.danger {
+      border-color: rgba(244, 143, 177, 0.65);
+      color: var(--danger);
+    }
+
+    .badge {
+      font-size: 12px;
+      color: #f4df9e;
+      padding: 4px 8px;
+      border: 1px solid var(--gold-border);
+      border-radius: 999px;
+      background: rgba(16, 28, 48, 0.65);
+    }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--gold-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(250, 222, 146, 0.1);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .bottle-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid rgba(235, 198, 108, 0.28);
+    }
+
+    .modal {
+      width: min(640px, 100%); max-height: 88vh; overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--gold-border-strong);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(250, 222, 146, 0.16);
+      border-radius: 14px;
+      padding: 18px;
       font-size: 13px;
     }
     button { cursor: pointer; }
@@ -664,7 +721,7 @@ async function initSupabase() {
         h = canvas.height = window.innerHeight;
       });
 
-      const colors = ["#ffd166", "#ffbe55", "#ff6b6b", "#ff4d6d", "#ffe8a3", "#f7a8b8"];
+      const colors = ["#ffd97d", "#f6c453", "#fff1c2", "#a8dadc", "#e0fbfc"];
       const rockets = [];
       const particles = [];
 
