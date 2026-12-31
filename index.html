@@ -458,18 +458,25 @@
 
       if (!isAuthor && b.status === "active") {
         await state.sb
-  .from("bottle_read_receipts")
-  .upsert(
-    { bottle_id: b.id, reader_uid: state.uid, read_at: new Date().toISOString() },
-    { onConflict: "bottle_id,reader_uid", ignoreDuplicates: true }
-  );
-        });
-        await state.sb.from("bottle_owner_inspections").upsert({
-          bottle_id: b.id,
-          inspector_uid: state.uid,
-          inspector_name_snapshot: state.displayName,
-          viewed_at: new Date().toISOString()
-        });
+          .from("bottle_read_receipts")
+          .upsert(
+            { bottle_id: b.id, reader_uid: state.uid, read_at: new Date().toISOString() },
+            { onConflict: "bottle_id,reader_uid", ignoreDuplicates: true }
+          )
+          .catch(() => {});
+
+        await state.sb
+          .from("bottle_owner_inspections")
+          .upsert(
+            {
+              bottle_id: b.id,
+              inspector_uid: state.uid,
+              inspector_name_snapshot: state.displayName,
+              viewed_at: new Date().toISOString()
+            },
+            { onConflict: "bottle_id,inspector_uid", ignoreDuplicates: true }
+          )
+          .catch(() => {});
       }
 
       const photoUrls = [];
