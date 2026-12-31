@@ -219,7 +219,8 @@
         <textarea id="bodyInput" maxlength="300" placeholder="寫下信紙內容（上限 300 字）..."></textarea>
         <div class="row" style="justify-content: space-between; margin-top: 6px;">
           <span class="muted" id="charCount">0 / 300</span>
-          <input id="photoInput" type="file" accept="image/*" multiple />
+          <label class="badge" for="photoInput" id="photoLabel" style="cursor:pointer;">選擇照片（最多 4 張）</label>
+          <input id="photoInput" type="file" accept="image/*" multiple style="display:none;" />
         </div>
         <div class="photos-preview" id="photoPreview"></div>
         <div class="row" style="margin-top: 12px;">
@@ -257,7 +258,7 @@
     const DEFAULT_SB_URL = "https://cqjsjzpofgztkaxxuhsy.supabase.co";
     const DEFAULT_SB_ANON = "sb_publishable_4Cj-o1cw-H1jyzXlNWfYyQ_AHZYssn5";
 
-const I18N = {
+    const I18N = {
       "zh-Hant": {
         title: "Drift Bottle · 匿名漂流瓶",
         compose: "投入漂流信紙",
@@ -268,6 +269,7 @@ const I18N = {
         saveName: "更新名稱",
         sigPh: "信紙署名（可留空）",
         bodyPh: "寫下信紙內容（上限 300 字）...",
+        photoLabel: "選擇照片（最多 4 張）",
         toss: "投出信紙",
         refresh: "重新整理",
         previewOwner: "UI 預覽：本人視角",
@@ -275,12 +277,40 @@ const I18N = {
         pickup: "撈起",
         view: "查看",
         del: "刪除",
+        close: "關閉",
+        translate: (lang) => `手動 AI 翻譯（${lang}）`,
+        deleteForever: "永久刪除此信紙",
+        replyTitle: "回覆串（每人限回一次）",
+        replyPh: "寫下回覆（上限 300 字）...",
+        sendReply: "送出回覆",
+        noReply: "尚無回覆",
         photoCountSea: (n) => `照片：${n}/4`,
         photoCountMine: (n) => `照片：${n}/4`,
         readCount: (n) => `已讀人數：${n}`,
         emptySea: "目前沒有漂流中的信紙",
         emptyMine: "你尚未投出信紙",
-        anon: "匿名"
+        anon: "匿名",
+        statusLabel: "狀態",
+        translatedLabel: "譯文",
+        receiptsLabel: (list) => `已讀紀錄（僅投放者可見）：${list}`,
+        inspectionsLabel: (list) => `檢視身分紀錄：${list}`,
+        none: "尚無",
+        noneShort: "無",
+        confirmDelete: "確定要永久刪除這封信紙嗎？刪除後無法復原。",
+        deleteNotOwner: "只有投放者可以刪除",
+        deleteFailed: "沒有刪除成功（請檢查 Supabase DELETE 政策或登入 UID）",
+        deletedToast: "信紙已永久刪除",
+        needBody: "請先輸入信紙內容",
+        tossFailed: "投出失敗",
+        tossedToast: "信紙已投入海面",
+        maxPhotos: "每則信紙最多 4 張照片",
+        translateFailed: "翻譯失敗",
+        replyLimit: "每位使用者限回覆一次",
+        replySent: "已送出回覆",
+        nameUpdated: "顯示名稱已更新",
+        loadFailed: "讀取信紙失敗",
+        noSb: "尚未連線 Supabase，請先設定公開金鑰",
+        authFailed: "Supabase 匿名登入失敗，請檢查 URL/金鑰與 Auth 設定"
       },
       en: {
         title: "Drift Bottle",
@@ -292,6 +322,7 @@ const I18N = {
         saveName: "Save Name",
         sigPh: "Signature (optional)",
         bodyPh: "Write your note (up to 300 chars)...",
+        photoLabel: "Choose Photos (max 4)",
         toss: "Toss Note",
         refresh: "Refresh",
         previewOwner: "UI: Owner View",
@@ -299,12 +330,40 @@ const I18N = {
         pickup: "Pick Up",
         view: "View",
         del: "Delete",
+        close: "Close",
+        translate: (lang) => `Translate (${lang})`,
+        deleteForever: "Delete Permanently",
+        replyTitle: "Replies (1 per user)",
+        replyPh: "Write a reply (up to 300 chars)...",
+        sendReply: "Send Reply",
+        noReply: "No replies yet",
         photoCountSea: (n) => `Photos: ${n}/4`,
         photoCountMine: (n) => `Photos: ${n}/4`,
         readCount: (n) => `Reads: ${n}`,
         emptySea: "No notes drifting right now.",
         emptyMine: "You haven't tossed any notes yet.",
-        anon: "Anonymous"
+        anon: "Anonymous",
+        statusLabel: "Status",
+        translatedLabel: "Translation",
+        receiptsLabel: (list) => `Read receipts (owner only): ${list}`,
+        inspectionsLabel: (list) => `Viewer records: ${list}`,
+        none: "None",
+        noneShort: "None",
+        confirmDelete: "Permanently delete this note? This cannot be undone.",
+        deleteNotOwner: "Only the author can delete this note.",
+        deleteFailed: "Delete failed (check Supabase DELETE policy or auth UID).",
+        deletedToast: "Note permanently deleted",
+        needBody: "Please enter note content first.",
+        tossFailed: "Failed to toss note",
+        tossedToast: "Note tossed into the sea",
+        maxPhotos: "Up to 4 photos per note",
+        translateFailed: "Translation failed",
+        replyLimit: "Limit 1 reply per user",
+        replySent: "Reply sent",
+        nameUpdated: "Display name updated",
+        loadFailed: "Failed to load notes",
+        noSb: "Supabase not connected. Set public key first.",
+        authFailed: "Anonymous sign-in failed. Check URL, key, and Auth settings."
       },
       ja: {
         title: "Drift Bottle",
@@ -316,6 +375,7 @@ const I18N = {
         saveName: "名前を更新",
         sigPh: "署名（任意）",
         bodyPh: "手紙の内容を入力（最大300文字）...",
+        photoLabel: "写真を選択（最大4枚）",
         toss: "流す",
         refresh: "更新",
         previewOwner: "UI：本人表示",
@@ -323,12 +383,40 @@ const I18N = {
         pickup: "拾う",
         view: "見る",
         del: "削除",
+        close: "閉じる",
+        translate: (lang) => `AI翻訳（${lang}）`,
+        deleteForever: "完全削除",
+        replyTitle: "返信スレッド（1人1回まで）",
+        replyPh: "返信を入力（最大300文字）...",
+        sendReply: "返信を送信",
+        noReply: "返信はまだありません",
         photoCountSea: (n) => `写真：${n}/4`,
         photoCountMine: (n) => `写真：${n}/4`,
         readCount: (n) => `既読数：${n}`,
         emptySea: "現在漂流中の手紙はありません。",
         emptyMine: "まだ手紙を流していません。",
-        anon: "匿名"
+        anon: "匿名",
+        statusLabel: "状態",
+        translatedLabel: "訳文",
+        receiptsLabel: (list) => `既読ログ（投稿者のみ）：${list}`,
+        inspectionsLabel: (list) => `閲覧履歴：${list}`,
+        none: "なし",
+        noneShort: "なし",
+        confirmDelete: "この手紙を完全に削除しますか？元に戻せません。",
+        deleteNotOwner: "投稿者のみ削除できます",
+        deleteFailed: "削除できませんでした（SupabaseのDELETEポリシーやUIDを確認してください）",
+        deletedToast: "手紙を完全に削除しました",
+        needBody: "手紙の内容を入力してください",
+        tossFailed: "送信に失敗しました",
+        tossedToast: "手紙を流しました",
+        maxPhotos: "1通につき写真は最大4枚までです",
+        translateFailed: "翻訳に失敗しました",
+        replyLimit: "返信は1人1回までです",
+        replySent: "返信を送信しました",
+        nameUpdated: "表示名を更新しました",
+        loadFailed: "手紙の読み込みに失敗しました",
+        noSb: "Supabase未接続です。公開キーを設定してください",
+        authFailed: "匿名ログインに失敗しました。URL・キー・Auth設定を確認してください"
       },
       ko: {
         title: "Drift Bottle",
@@ -340,6 +428,7 @@ const I18N = {
         saveName: "이름 저장",
         sigPh: "서명 (선택)",
         bodyPh: "편지 내용을 입력하세요 (최대 300자)...",
+        photoLabel: "사진 선택 (최대 4장)",
         toss: "띄우기",
         refresh: "새로고침",
         previewOwner: "UI: 본인 보기",
@@ -347,17 +436,82 @@ const I18N = {
         pickup: "줍기",
         view: "보기",
         del: "삭제",
+        close: "닫기",
+        translate: (lang) => `AI 번역 (${lang})`,
+        deleteForever: "완전 삭제",
+        replyTitle: "답장 스레드 (1인 1회)",
+        replyPh: "답장을 입력하세요 (최대 300자)...",
+        sendReply: "답장 보내기",
+        noReply: "아직 답장이 없습니다",
         photoCountSea: (n) => `사진: ${n}/4`,
         photoCountMine: (n) => `사진: ${n}/4`,
         readCount: (n) => `읽음: ${n}`,
         emptySea: "현재 떠다니는 편지가 없습니다.",
         emptyMine: "아직 띄운 편지가 없습니다.",
-        anon: "익명"
+        anon: "익명",
+        statusLabel: "상태",
+        translatedLabel: "번역",
+        receiptsLabel: (list) => `읽음 기록 (작성자만): ${list}`,
+        inspectionsLabel: (list) => `열람 기록: ${list}`,
+        none: "없음",
+        noneShort: "없음",
+        confirmDelete: "이 편지를 완전히 삭제할까요? 되돌릴 수 없습니다.",
+        deleteNotOwner: "작성자만 삭제할 수 있습니다",
+        deleteFailed: "삭제하지 못했습니다 (Supabase DELETE 정책 또는 UID를 확인하세요)",
+        deletedToast: "편지가 완전히 삭제되었습니다",
+        needBody: "편지 내용을 먼저 입력하세요",
+        tossFailed: "띄우기 실패",
+        tossedToast: "편지를 띄웠습니다",
+        maxPhotos: "편지당 사진은 최대 4장입니다",
+        translateFailed: "번역 실패",
+        replyLimit: "사용자당 1회만 답장할 수 있습니다",
+        replySent: "답장을 보냈습니다",
+        nameUpdated: "표시 이름이 업데이트되었습니다",
+        loadFailed: "편지 불러오기 실패",
+        noSb: "Supabase에 연결되지 않았습니다. 공개 키를 설정하세요",
+        authFailed: "익명 로그인에 실패했습니다. URL, 키 및 Auth 설정을 확인하세요"
       }
     };
 
+    const state = {
+      lang: localStorage.getItem("db_lang") || "zh-Hant",
+      previewOwnerUi: true,
+      sbUrl: DEFAULT_SB_URL,
+      sbAnon: DEFAULT_SB_ANON,
+      sb: null,
+      uid: "",
+      displayName: localStorage.getItem("db_display_name") || "Owner",
+      draftPhotos: [],
+      bottles: [],
+      repliesByBottle: {},
+      receiptsByBottle: {},
+      inspectionsByBottle: {},
+      translations: {}
+    };
+
+    const getT = () => I18N[state.lang] || I18N["zh-Hant"];
+
+    const toast = (msg) => {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    };
+
+    function bindLightbox(selector) {
+      document.querySelectorAll(selector).forEach((img) => {
+        img.style.cursor = "zoom-in";
+        img.onclick = (e) => {
+          e.stopPropagation();
+          document.getElementById("lightboxImg").src = img.src;
+          document.getElementById("photoLightbox").classList.add("open");
+        };
+      });
+    }
+
     function applyI18n() {
-      const t = I18N[state.lang] || I18N["zh-Hant"];
+      const t = getT();
       document.getElementById("t_title").textContent = t.title;
       document.getElementById("t_compose").textContent = t.compose;
       document.getElementById("t_sea").textContent = t.sea;
@@ -368,6 +522,9 @@ const I18N = {
       document.getElementById("saveNameBtn").textContent = t.saveName;
       document.getElementById("sigInput").placeholder = t.sigPh;
       document.getElementById("bodyInput").placeholder = t.bodyPh;
+      document.getElementById("photoLabel").textContent = state.draftPhotos.length
+        ? `${t.photoLabel} (${state.draftPhotos.length}/4)`
+        : t.photoLabel;
       document.getElementById("tossBtn").textContent = t.toss;
       document.getElementById("refreshBtn").textContent = t.refresh;
 
@@ -381,7 +538,7 @@ const I18N = {
 
     function requireSb() {
       if (!state.sb || !state.uid) {
-        toast("尚未連線 Supabase，請先設定公開金鑰");
+        toast(getT().noSb);
         return false;
       }
       return true;
@@ -409,7 +566,7 @@ const I18N = {
       if (!user) {
         const { data, error } = await state.sb.auth.signInAnonymously();
         if (error || !data?.user) {
-          toast("Supabase 匿名登入失敗，請檢查 URL/金鑰與 Auth 設定");
+          toast(getT().authFailed);
           state.sb = null;
           document.getElementById("modeBadge").textContent = "Auth Error";
           applyI18n();
@@ -444,7 +601,7 @@ const I18N = {
         .select("id, author_uid, author_signature, body, tossed_at, status, deleted_at, bottle_photos(storage_path, sort_order)")
         .order("tossed_at", { ascending: false });
       if (error) {
-        toast("讀取信紙失敗");
+        toast(getT().loadFailed);
         return;
       }
       state.bottles = (bottles || []).map((b) => ({
@@ -489,7 +646,7 @@ const I18N = {
     document.getElementById("photoInput").addEventListener("change", async (e) => {
       const files = Array.from(e.target.files || []);
       if (state.draftPhotos.length + files.length > 4) {
-        toast("每則信紙最多 4 張照片");
+        toast(getT().maxPhotos);
         e.target.value = "";
         return;
       }
@@ -507,6 +664,7 @@ const I18N = {
         <div class="polaroid"><img src="${p.dataUrl}" alt="preview" /></div>
       `).join("");
       bindLightbox("#photoPreview .polaroid img");
+      applyI18n();
     }
 
     document.getElementById("bodyInput").addEventListener("input", (e) => {
@@ -515,16 +673,17 @@ const I18N = {
 
     document.getElementById("tossBtn").addEventListener("click", async () => {
       if (!requireSb()) return;
+      const t = getT();
       const body = document.getElementById("bodyInput").value.trim();
       const sig = document.getElementById("sigInput").value.trim();
-      if (!body) return toast("請先輸入信紙內容");
+      if (!body) return toast(t.needBody);
 
       const { data: created, error } = await state.sb
         .from("bottles")
         .insert({ author_uid: state.uid, author_signature: sig, body })
         .select()
         .single();
-      if (error) return toast("投出失敗");
+      if (error) return toast(t.tossFailed);
 
       for (let i = 0; i < state.draftPhotos.length; i++) {
         const path = `${state.uid}/${created.id}/${i}.jpg`;
@@ -532,7 +691,7 @@ const I18N = {
           .from("bottle-photos")
           .upload(path, state.draftPhotos[i].blob, { contentType: "image/jpeg" });
         if (upErr) {
-          toast(`照片上傳失敗：${upErr.message}`);
+          toast(`${upErr.message}`);
           continue;
         }
         const { error: dbErr } = await state.sb.from("bottle_photos").insert({
@@ -540,7 +699,7 @@ const I18N = {
           storage_path: path,
           sort_order: i
         });
-        if (dbErr) toast(`照片紀錄寫入失敗：${dbErr.message}`);
+        if (dbErr) toast(`${dbErr.message}`);
       }
 
       document.getElementById("bodyInput").value = "";
@@ -548,16 +707,17 @@ const I18N = {
       document.getElementById("charCount").textContent = "0 / 300";
       state.draftPhotos = [];
       renderDraftPhotos();
-      toast("信紙已投入海面");
+      toast(t.tossedToast);
       await loadData();
     });
 
     async function deleteBottle(bottleId) {
       if (!requireSb()) return;
+      const t = getT();
       const target = state.bottles.find((x) => x.id === bottleId && x.author_uid === state.uid);
-      if (!target) return toast("只有投放者可以刪除");
+      if (!target) return toast(t.deleteNotOwner);
 
-      const ok = confirm("確定要永久刪除這封信紙嗎？刪除後無法復原。");
+      const ok = confirm(t.confirmDelete);
       if (!ok) return;
 
       if (Array.isArray(target.photos) && target.photos.length > 0) {
@@ -574,16 +734,17 @@ const I18N = {
         .select("id");
 
       if (error || !deleted || deleted.length === 0) {
-        return toast("沒有刪除成功（請檢查 Supabase DELETE 政策或登入 UID）");
+        return toast(t.deleteFailed);
       }
 
       document.getElementById("readModal").classList.remove("open");
-      toast("信紙已永久刪除");
+      toast(t.deletedToast);
       await loadData();
     }
 
     async function openBottle(bottleId) {
       if (!requireSb()) return;
+      const t = getT();
       const b = state.bottles.find((x) => x.id === bottleId);
       if (!b) return;
       const isAuthor = b.author_uid === state.uid;
@@ -626,31 +787,38 @@ const I18N = {
       const trKey = `${b.id}:${state.lang}`;
       const translated = state.translations[trKey];
 
+      const receiptListText = receipts.length
+        ? receipts.map((r) => `${r.reader_uid.slice(0,8)} @ ${new Date(r.read_at).toLocaleTimeString()}`).join("、")
+        : t.none;
+      const inspectionListText = inspections.length
+        ? inspections.map((i) => `${escapeHtml(i.inspector_name_snapshot)} (${i.inspector_uid.slice(0,8)})`).join("、")
+        : t.noneShort;
+
       const modalBody = document.getElementById("readModalBody");
       modalBody.innerHTML = `
         <div class="row" style="justify-content: space-between;">
-          <strong>${escapeHtml(b.author_signature || "匿名")}</strong>
-          <button type="button" id="closeReadBtn">關閉</button>
+          <strong>${escapeHtml(b.author_signature || t.anon)}</strong>
+          <button type="button" id="closeReadBtn">${t.close}</button>
         </div>
-        <p class="muted">${new Date(b.tossed_at).toLocaleString()} · 狀態：${b.status}</p>
+        <p class="muted">${new Date(b.tossed_at).toLocaleString()} · ${t.statusLabel}：${b.status}</p>
         <p style="white-space: pre-wrap;">${escapeHtml(b.body)}</p>
-        ${translated ? `<div class="card" style="padding:10px; margin:8px 0;"><strong>譯文：</strong>${escapeHtml(translated)}</div>` : ""}
+        ${translated ? `<div class="card" style="padding:10px; margin:8px 0;"><strong>${t.translatedLabel}：</strong>${escapeHtml(translated)}</div>` : ""}
         <div class="photos-preview">
           ${photoUrls.map((u) => `<div class="polaroid"><img src="${u}" alt="photo" /></div>`).join("")}
         </div>
         <div class="row" style="margin-top: 10px;">
-          <button type="button" id="translateBtn">手動 AI 翻譯（${state.lang}）</button>
+          <button type="button" id="translateBtn">${t.translate(state.lang)}</button>
           ${isAuthor && b.status === "active" && state.previewOwnerUi
-            ? `<button type="button" class="danger" id="deleteBtn">永久刪除此信紙</button>` : ""}
+            ? `<button type="button" class="danger" id="deleteBtn">${t.deleteForever}</button>` : ""}
         </div>
-        ${isAuthor ? `<p class="muted" style="margin-top:8px;">已讀紀錄（僅投放者可見）：${receipts.length ? receipts.map((r) => `${r.reader_uid.slice(0,8)} @ ${new Date(r.read_at).toLocaleTimeString()}`).join("、") : "尚無"}</p>` : ""}
-        <p class="muted">檢視身分紀錄：${inspections.length ? inspections.map((i) => `${escapeHtml(i.inspector_name_snapshot)} (${i.inspector_uid.slice(0,8)})`).join("、") : "無"}</p>
+        ${isAuthor ? `<p class="muted" style="margin-top:8px;">${t.receiptsLabel(receiptListText)}</p>` : ""}
+        <p class="muted">${t.inspectionsLabel(inspectionListText)}</p>
         <div class="reply-box">
-          <strong>回覆串（每人限回一次）</strong>
-          ${replies.map((r) => `<div class="muted"><strong>${escapeHtml(r.author_name_snapshot)}</strong>：${escapeHtml(r.body)}</div>`).join("") || `<div class="muted">尚無回覆</div>`}
+          <strong>${t.replyTitle}</strong>
+          ${replies.map((r) => `<div class="muted"><strong>${escapeHtml(r.author_name_snapshot)}</strong>：${escapeHtml(r.body)}</div>`).join("") || `<div class="muted">${t.noReply}</div>`}
           ${alreadyReplied || b.status !== "active" ? "" : `
-            <input id="replyInput" maxlength="300" placeholder="寫下回覆（上限 300 字）..." />
-            <button type="button" class="primary" id="sendReplyBtn">送出回覆</button>
+            <input id="replyInput" maxlength="300" placeholder="${t.replyPh}" />
+            <button type="button" class="primary" id="sendReplyBtn">${t.sendReply}</button>
           `}
         </div>
       `;
@@ -667,7 +835,7 @@ const I18N = {
           const { data, error } = await state.sb.functions.invoke("translate-bottle", {
             body: { text: b.body, targetLang: state.lang }
           });
-          if (error || !data?.translatedText) return toast("翻譯失敗");
+          if (error || !data?.translatedText) return toast(getT().translateFailed);
           state.translations[trKey] = data.translatedText;
           await openBottle(b.id);
         } finally {
@@ -685,15 +853,15 @@ const I18N = {
           author_name_snapshot: state.displayName,
           body: text
         });
-        if (error) return toast("每位使用者限回覆一次");
+        if (error) return toast(getT().replyLimit);
         await loadData();
-        toast("已送出回覆");
+        toast(getT().replySent);
         await openBottle(b.id);
       });
     }
 
     function renderAll() {
-      const t = I18N[state.lang] || I18N["zh-Hant"];
+      const t = getT();
       const sea = state.bottles.filter((b) => b.status === "active");
       const mine = state.bottles.filter((b) => b.author_uid === state.uid);
 
@@ -745,6 +913,11 @@ const I18N = {
       state.lang = e.target.value;
       localStorage.setItem("db_lang", state.lang);
       applyI18n();
+      renderAll();
+      if (document.getElementById("readModal").classList.contains("open")) {
+        const current = state.bottles.find((b) => document.getElementById("readModalBody").innerHTML.includes(escapeHtml(b.body)));
+        if (current) await openBottle(current.id);
+      }
       if (state.sb && state.uid) {
         try {
           await state.sb.from("profiles").update({ preferred_lang: state.lang }).eq("id", state.uid);
@@ -762,7 +935,7 @@ const I18N = {
           await state.sb.from("profiles").update({ display_name: next, updated_at: new Date().toISOString() }).eq("id", state.uid);
         } catch (_) {}
       }
-      toast("顯示名稱已更新");
+      toast(getT().nameUpdated);
     };
 
     document.getElementById("previewUiBtn").onclick = () => {
