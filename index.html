@@ -634,20 +634,6 @@ async function initSupabase() {
     };
 
     document.getElementById("refreshBtn").onclick = loadData;
-    document.getElementById("configBtn").onclick = () => {
-      document.getElementById("sbUrlInput").value = state.sbUrl;
-      document.getElementById("sbAnonInput").value = state.sbAnon;
-      document.getElementById("configModal").classList.add("open");
-    };
-    document.getElementById("closeCfgBtn").onclick = () => document.getElementById("configModal").classList.remove("open");
-    document.getElementById("saveSbBtn").onclick = async () => {
-      state.sbUrl = document.getElementById("sbUrlInput").value.trim() || DEFAULT_SB_URL;
-      state.sbAnon = document.getElementById("sbAnonInput").value.trim();
-      sessionStorage.setItem("db_sb_url", state.sbUrl);
-      sessionStorage.setItem("db_sb_anon", state.sbAnon);
-      document.getElementById("configModal").classList.remove("open");
-      await initSupabase();
-      await loadData();
     };
 
     (async () => {
