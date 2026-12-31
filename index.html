@@ -274,37 +274,37 @@
       return true;
     }
 
-    async function initSupabase() {
+async function initSupabase() {
       state.sb = null;
       state.uid = "";
-      if (!state.sbUrl || !state.sbAnon || !window.supabase) {
+
+      const sbUrl = (state.sbUrl || DEFAULT_SB_URL).trim();
+      const sbAnon = (state.sbAnon || DEFAULT_SB_ANON).trim();
+      state.sbUrl = sbUrl;
+      state.sbAnon = sbAnon;
+
+      if (!sbUrl || !sbAnon || !window.supabase) {
         document.getElementById("modeBadge").textContent = "Missing Key";
         applyI18n();
         return;
       }
-      const DEFAULT_SB_URL = "https://cqjsjzpofgztkaxxuhsy.supabase.co";
-const DEFAULT_SB_ANON = "";
 
-state.sbUrl = (state.sbUrl || DEFAULT_SB_URL).trim();
-state.sbAnon = (state.sbAnon || DEFAULT_SB_ANON).trim();
+      state.sb = window.supabase.createClient(sbUrl, sbAnon);
+      const { data: sess } = await state.sb.auth.getSession();
+      let user = sess?.session?.user;
 
-state.sb = window.supabase.createClient(state.sbUrl, state.sbAnon);
-const { data: sess } = await state.sb.auth.getSession();
-let user = sess?.session?.user;
-
-if (!user) {
-  const { data, error } = await state.sb.auth.signInAnonymously();
-  if (error || !data?.user) {
-    toast("Supabase 匿名登入失敗，請檢查 URL/金鑰與 Auth 設定");
-    state.sb = null;
-    document.getElementById("modeBadge").textContent = "Auth Error";
-    applyI18n();
-    return;
-  }
-  user = data.user;
-}
+      if (!user) {
+        const { data, error } = await state.sb.auth.signInAnonymously();
+        if (error || !data?.user) {
+          toast("Supabase 匿名登入失敗，請檢查 URL/金鑰與 Auth 設定");
+          state.sb = null;
+          document.getElementById("modeBadge").textContent = "Auth Error";
+          applyI18n();
+          return;
+        }
         user = data.user;
       }
+
       state.uid = user.id;
       document.getElementById("modeBadge").textContent = "Supabase Auth";
       applyI18n();
