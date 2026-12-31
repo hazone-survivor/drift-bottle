@@ -141,7 +141,6 @@
         <option value="ko">한국어</option>
       </select>
       <button id="previewUiBtn" type="button">UI 預覽：本人視角</button>
-      <button id="configBtn" type="button">Supabase 設定</button>
     </div>
   </header>
 
@@ -187,21 +186,6 @@
 
   <div class="modal-backdrop" id="photoLightbox" onclick="this.classList.remove('open')">
     <img id="lightboxImg" alt="full photo" />
-  </div>
-
-  <div class="modal-backdrop" id="configModal">
-    <div class="modal">
-      <h3>Supabase 連線設定</h3>
-      <p class="muted">使用匿名登入（<code>auth.uid()</code>）與 Edge Function <code>translate-bottle</code>；請填入公開 <code>anon</code> / publishable key。</p>
-      <div style="display:grid; gap:8px; margin: 10px 0;">
-        <input id="sbUrlInput" placeholder="https://cqjsjzpofgztkaxxuhsy.supabase.co" />
-        <input id="sbAnonInput" placeholder="Supabase anon / publishable key" />
-      </div>
-      <div class="row">
-        <button class="primary" id="saveSbBtn" type="button">儲存並連線</button>
-        <button id="closeCfgBtn" type="button">關閉</button>
-      </div>
-    </div>
   </div>
 
   <div class="toast" id="toast"></div>
