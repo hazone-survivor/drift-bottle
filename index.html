@@ -131,6 +131,7 @@
     textarea { width: 100%; min-height: 96px; resize: vertical; }
     .photos-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
     .polaroid {
+      position: relative;
       background: #f4f1ea;
       color: #1f242d;
       padding: 6px 6px 20px;
@@ -144,6 +145,20 @@
       object-fit: cover;
       display: block;
       cursor: zoom-in;
+    }
+    .polaroid-remove {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 999px;
+      font-size: 12px;
+      line-height: 1;
+      background: rgba(8, 15, 28, 0.85);
+      border-color: rgba(250, 222, 146, 0.75);
+      color: #fff4d2;
     }
 
     .bottle-list {
@@ -170,6 +185,10 @@
       border-radius: 10px;
       background: var(--panel-2);
       border: 1px solid rgba(235, 198, 108, 0.28);
+    }
+    .bottle-preview-text {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
     .muted { color: var(--muted); font-size: 12px; }
 
@@ -284,6 +303,7 @@
   <script>
     const DEFAULT_SB_URL = "https://cqjsjzpofgztkaxxuhsy.supabase.co";
     const DEFAULT_SB_ANON = "sb_publishable_4Cj-o1cw-H1jyzXlNWfYyQ_AHZYssn5";
+    const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
     const I18N = {
       "zh-Hant": {
@@ -297,6 +317,8 @@
         sigPh: "信紙署名（可留空）",
         bodyPh: "寫下信紙內容（上限 300 字）...",
         photoLabel: "選擇照片（最多 4 張）",
+        removePhoto: "移除",
+        photoTooLarge: (name) => `${name} 超過 15MB，先跳過`,
         toss: "投出信紙",
         refresh: "重新整理",
         previewOwner: "UI 預覽：本人視角",
@@ -352,6 +374,8 @@
         sigPh: "Signature (optional)",
         bodyPh: "Write your note (up to 300 chars)...",
         photoLabel: "Choose Photos (max 4)",
+        removePhoto: "Remove",
+        photoTooLarge: (name) => `${name} exceeds 15MB, skipped`,
         toss: "Toss Note",
         refresh: "Refresh",
         previewOwner: "UI: Owner View",
@@ -407,6 +431,8 @@
         sigPh: "署名（任意）",
         bodyPh: "手紙の内容を入力（最大300文字）...",
         photoLabel: "写真を選択（最大4枚）",
+        removePhoto: "削除",
+        photoTooLarge: (name) => `${name} は15MBを超えているためスキップしました`,
         toss: "流す",
         refresh: "更新",
         previewOwner: "UI：本人表示",
@@ -462,6 +488,8 @@
         sigPh: "서명 (선택)",
         bodyPh: "편지 내용을 입력하세요 (최대 300자)...",
         photoLabel: "사진 선택 (최대 4장)",
+        removePhoto: "삭제",
+        photoTooLarge: (name) => `${name} 파일이 15MB를 초과하여 건너뛰었습니다`,
         toss: "띄우기",
         refresh: "새로고침",
         previewOwner: "UI: 본인 보기",
@@ -722,14 +750,25 @@
       return { blob, dataUrl: canvas.toDataURL("image/jpeg", 0.82) };
     }
 
+    window.removeDraftPhoto = (index) => {
+      if (index < 0 || index >= state.draftPhotos.length) return;
+      state.draftPhotos.splice(index, 1);
+      renderDraftPhotos();
+    };
+
     document.getElementById("photoInput").addEventListener("change", async (e) => {
+      const t = getT();
       const files = Array.from(e.target.files || []);
       if (state.draftPhotos.length + files.length > 4) {
-        toast(getT().maxPhotos);
+        toast(t.maxPhotos);
         e.target.value = "";
         return;
       }
       for (const f of files) {
+        if (f.size > MAX_PHOTO_BYTES) {
+          toast(t.photoTooLarge(f.name));
+          continue;
+        }
         const compressed = await compressPhoto(f);
         state.draftPhotos.push(compressed);
       }
@@ -738,9 +777,19 @@
     });
 
     function renderDraftPhotos() {
+      const t = getT();
       const wrap = document.getElementById("photoPreview");
-      wrap.innerHTML = state.draftPhotos.map((p) => `
-        <div class="polaroid"><img src="${p.dataUrl}" alt="preview" /></div>
+      wrap.innerHTML = state.draftPhotos.map((p, idx) => `
+        <div class="polaroid">
+          <button
+            type="button"
+            class="polaroid-remove"
+            aria-label="${t.removePhoto || "移除"}"
+            title="${t.removePhoto || "移除"}"
+            onclick="removeDraftPhoto(${idx})"
+          >×</button>
+          <img src="${p.dataUrl}" alt="preview ${idx + 1}" />
+        </div>
       `).join("");
       bindLightbox("#photoPreview .polaroid img");
       applyI18n();
@@ -816,7 +865,9 @@
         return toast(t.deleteFailed);
       }
 
-      document.getElementById("readModal").classList.remove("open");
+      const modal = document.getElementById("readModal");
+      modal.classList.remove("open");
+      delete modal.dataset.bottleId;
       toast(t.deletedToast);
       await loadData();
     }
@@ -873,14 +924,17 @@
         ? inspections.map((i) => `${escapeHtml(i.inspector_name_snapshot)} (${i.inspector_uid.slice(0,8)})`).join("、")
         : t.noneShort;
 
+      const modal = document.getElementById("readModal");
       const modalBody = document.getElementById("readModalBody");
+      modal.dataset.bottleId = b.id;
+
       modalBody.innerHTML = `
         <div class="row" style="justify-content: space-between;">
           <strong>${escapeHtml(b.author_signature || t.anon)}</strong>
           <button type="button" id="closeReadBtn">${t.close}</button>
         </div>
         <p class="muted">${new Date(b.tossed_at).toLocaleString()} · ${t.statusLabel}：${b.status}</p>
-        <p style="white-space: pre-wrap;">${escapeHtml(b.body)}</p>
+        <p style="white-space: pre-wrap; overflow-wrap: anywhere;">${escapeHtml(b.body)}</p>
         ${translated ? `<div class="card" style="padding:10px; margin:8px 0;"><strong>${t.translatedLabel}：</strong>${escapeHtml(translated)}</div>` : ""}
         <div class="photos-preview">
           ${photoUrls.map((u) => `<div class="polaroid"><img src="${u}" alt="photo" /></div>`).join("")}
@@ -903,8 +957,11 @@
       `;
 
       bindLightbox("#readModalBody .polaroid img");
-      document.getElementById("readModal").classList.add("open");
-      document.getElementById("closeReadBtn").onclick = () => document.getElementById("readModal").classList.remove("open");
+      modal.classList.add("open");
+      document.getElementById("closeReadBtn").onclick = () => {
+        modal.classList.remove("open");
+        delete modal.dataset.bottleId;
+      };
       document.getElementById("deleteBtn")?.addEventListener("click", () => deleteBottle(b.id));
 
       document.getElementById("translateBtn").onclick = async () => {
@@ -954,7 +1011,7 @@
                 <span class="muted">${new Date(b.tossed_at).toLocaleString()}</span> ·
                 <span class="badge">${t.photoCountSea(pCount)}</span>
               </div>
-              <div class="muted">${escapeHtml(b.body.slice(0, 70))}${b.body.length > 70 ? "…" : ""}</div>
+              <div class="muted bottle-preview-text">${escapeHtml(b.body.slice(0, 70))}${b.body.length > 70 ? "…" : ""}</div>
             </div>
             <button type="button" onclick="openBottle('${b.id}')">${t.pickup}</button>
           </div>
@@ -967,7 +1024,7 @@
         return `
           <div class="bottle-item">
             <div>
-              <div><strong>${escapeHtml(b.body.slice(0, 60))}</strong> <span class="badge">${b.status}</span></div>
+              <div class="bottle-preview-text"><strong>${escapeHtml(b.body.slice(0, 60))}</strong> <span class="badge">${b.status}</span></div>
               <div class="muted">${t.readCount(rCount)} · ${t.photoCountMine(pCount)}</div>
             </div>
             <div class="row">
@@ -992,10 +1049,11 @@
       state.lang = e.target.value;
       localStorage.setItem("db_lang", state.lang);
       applyI18n();
+      renderDraftPhotos();
       renderAll();
-      if (document.getElementById("readModal").classList.contains("open")) {
-        const current = state.bottles.find((b) => document.getElementById("readModalBody").innerHTML.includes(escapeHtml(b.body)));
-        if (current) await openBottle(current.id);
+      const modal = document.getElementById("readModal");
+      if (modal.classList.contains("open") && modal.dataset.bottleId) {
+        await openBottle(modal.dataset.bottleId);
       }
       if (state.sb && state.uid) {
         try {
