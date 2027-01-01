@@ -23,7 +23,6 @@
       --border: var(--gold-border);
     }
     * { box-sizing: border-box; }
-    
 
     body {
       margin: 0;
@@ -63,6 +62,13 @@
       position: sticky;
       top: 0;
       z-index: 10;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
 
     button, select, input, textarea {
@@ -143,7 +149,7 @@
     .bottle-list {
       display: grid;
       gap: 10px;
-      max-height: 600px;      /* 想看幾筆可自行調高或調低 */
+      max-height: 600px;
       overflow-y: auto;
       padding-right: 4px;
       scrollbar-width: thin;
@@ -224,7 +230,7 @@
 
   <main>
     <section class="grid-2">
-      <div class="card">
+      <div class="card" id="composeCard">
         <h3 id="t_compose">投入漂流信紙</h3>
         <div class="row" style="margin-bottom: 8px;">
           <input id="displayNameInput" placeholder="顯示名稱（Owner 名稱）" style="flex:1;" />
@@ -242,16 +248,25 @@
           <button class="primary" id="tossBtn" type="button">投出信紙</button>
         </div>
       </div>
-<section class="card" id="mineCard">
-      <div class="row" style="justify-content: space-between;">
-        <h3 id="t_mine">我的信紙（含投放者限定已讀紀錄與永久刪除）</h3>
-        <button id="toggleMineBtn" type="button" onclick="toggleCard('mineCard', 'toggleMineBtn')">摺疊</button>
+
+      <div class="card" id="seaCard">
+        <div class="row" style="justify-content: space-between;">
+          <h3 id="t_sea">海面漂流池</h3>
+          <div class="row">
+            <button id="toggleSeaBtn" type="button" onclick="toggleCard('seaCard')">摺疊</button>
+            <button id="refreshBtn" type="button">重新整理</button>
+          </div>
+        </div>
+        <p class="muted" id="t_hint">點擊信紙可查看內容與照片；若為你投出，可在下方「我的信紙」查看已讀紀錄或永久刪除。</p>
+        <div class="bottle-list" id="seaList"></div>
       </div>
-      <div class="bottle-list" id="mineList"></div>
     </section>
 
-    <section class="card">
-      <h3 id="t_mine">我的信紙（含投放者限定已讀紀錄與永久刪除）</h3>
+    <section class="card" id="mineCard">
+      <div class="row" style="justify-content: space-between;">
+        <h3 id="t_mine">我的信紙（含投放者限定已讀紀錄與永久刪除）</h3>
+        <button id="toggleMineBtn" type="button" onclick="toggleCard('mineCard')">摺疊</button>
+      </div>
       <div class="bottle-list" id="mineList"></div>
     </section>
   </main>
@@ -270,7 +285,7 @@
     const DEFAULT_SB_URL = "https://cqjsjzpofgztkaxxuhsy.supabase.co";
     const DEFAULT_SB_ANON = "sb_publishable_4Cj-o1cw-H1jyzXlNWfYyQ_AHZYssn5";
 
- const I18N = {
+    const I18N = {
       "zh-Hant": {
         title: "Drift Bottle · 匿名漂流瓶",
         compose: "投入漂流信紙",
@@ -510,11 +525,11 @@
     };
 
     const cardCollapsed = { seaCard: false, mineCard: false };
-
     const getT = () => I18N[state.lang] || I18N["zh-Hant"];
 
     const toast = (msg) => {
       const el = document.getElementById("toast");
+      if (!el) return;
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toast._t);
@@ -550,28 +565,50 @@
 
     function applyI18n() {
       const t = getT();
-      document.getElementById("t_title").textContent = t.title;
-      document.getElementById("t_compose").textContent = t.compose;
-      document.getElementById("t_sea").textContent = t.sea;
-      document.getElementById("t_mine").textContent = t.mine;
-      document.getElementById("t_hint").textContent = t.hint;
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      const setPh = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.placeholder = text;
+      };
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      };
 
-      document.getElementById("displayNameInput").placeholder = t.displayNamePh;
-      document.getElementById("saveNameBtn").textContent = t.saveName;
-      document.getElementById("sigInput").placeholder = t.sigPh;
-      document.getElementById("bodyInput").placeholder = t.bodyPh;
-      document.getElementById("photoLabel").textContent = state.draftPhotos.length
-        ? `${t.photoLabel} (${state.draftPhotos.length}/4)`
-        : t.photoLabel;
-      document.getElementById("tossBtn").textContent = t.toss;
-      document.getElementById("refreshBtn").textContent = t.refresh;
+      setText("t_title", t.title);
+      setText("t_compose", t.compose);
+      setText("t_sea", t.sea);
+      setText("t_mine", t.mine);
+      setText("t_hint", t.hint);
 
-      document.getElementById("langSelect").value = state.lang;
-      document.getElementById("displayNameInput").value = state.displayName;
-      document.getElementById("uidBadge").textContent = state.uid
-        ? `UID: ${state.uid.slice(0, 12)} · ${state.displayName}`
-        : `UID: - · ${state.displayName}`;
-      document.getElementById("previewUiBtn").textContent = state.previewOwnerUi ? t.previewOwner : t.previewCompact;
+      setPh("displayNameInput", t.displayNamePh);
+      setText("saveNameBtn", t.saveName);
+      setPh("sigInput", t.sigPh);
+      setPh("bodyInput", t.bodyPh);
+      setText(
+        "photoLabel",
+        state.draftPhotos.length
+          ? `${t.photoLabel} (${state.draftPhotos.length}/4)`
+          : t.photoLabel
+      );
+      setText("tossBtn", t.toss);
+      setText("refreshBtn", t.refresh);
+
+      setVal("langSelect", state.lang);
+      setVal("displayNameInput", state.displayName);
+      setText(
+        "uidBadge",
+        state.uid
+          ? `UID: ${state.uid.slice(0, 12)} · ${state.displayName}`
+          : `UID: - · ${state.displayName}`
+      );
+      setText(
+        "previewUiBtn",
+        state.previewOwnerUi ? t.previewOwner : t.previewCompact
+      );
       updateToggleLabels();
     }
 
@@ -593,7 +630,8 @@
       state.sbAnon = sbAnon;
 
       if (!sbUrl || !sbAnon || !window.supabase) {
-        document.getElementById("modeBadge").textContent = "Missing Key";
+        const badge = document.getElementById("modeBadge");
+        if (badge) badge.textContent = "Missing Key";
         applyI18n();
         return;
       }
@@ -607,7 +645,8 @@
         if (error || !data?.user) {
           toast(getT().authFailed);
           state.sb = null;
-          document.getElementById("modeBadge").textContent = "Auth Error";
+          const badge = document.getElementById("modeBadge");
+          if (badge) badge.textContent = "Auth Error";
           applyI18n();
           return;
         }
@@ -615,7 +654,8 @@
       }
 
       state.uid = user.id;
-      document.getElementById("modeBadge").textContent = "Supabase Auth";
+      const badge = document.getElementById("modeBadge");
+      if (badge) badge.textContent = "Supabase Auth";
       applyI18n();
       try {
         await state.sb.from("profiles").upsert(
@@ -1093,3 +1133,4 @@
   </script>
 </body>
 </html>
+```[cite: 1]
